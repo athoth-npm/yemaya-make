@@ -9,8 +9,8 @@ localise ce répertoire dans cet ordre : variable d'environnement
 fois par `install.sh` / `install.bat`), puis `MAKE_CMD` (si `Make/setup` est
 déjà sourcé). Il copie le répertoire dans chaque scratch de build.
 
-> **Repo GitHub : `yemaya-make`.** Clonez-le **en `Make/`**
-> (`git clone <url> Make`) : le contrat de build est écrit pour un
+> **Repo GitHub : [`yemaya-make`](https://github.com/athoth-npm/yemaya-make).** Clonez-le **en `Make/`**
+> (`git clone https://github.com/athoth-npm/yemaya-make Make`) : le contrat de build est écrit pour un
 > répertoire nommé `Make/`.
 
 ## Fichiers

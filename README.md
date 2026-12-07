@@ -9,8 +9,8 @@ variable, then `[make] home` in yemaya config (written once by
 `install.sh` / `install.bat`), then `MAKE_CMD` (if `Make/setup` is already
 sourced). It copies the directory into every build scratch.
 
-> **GitHub repo: `yemaya-make`.** Clone it **as `Make/`**
-> (`git clone <url> Make`): the build contract is written against a
+> **GitHub repo: [`yemaya-make`](https://github.com/athoth-npm/yemaya-make).** Clone it **as `Make/`**
+> (`git clone https://github.com/athoth-npm/yemaya-make Make`): the build contract is written against a
 > directory named `Make/`.
 
 ## Files

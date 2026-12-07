@@ -17,8 +17,8 @@ from pathlib import Path
 
 BS = chr(92)
 
-# URL du repo yemaya-make sur GitHub — A FINALISER avant publication.
-DEFAULT_REPO_URL = "https://github.com/<you>/yemaya-make"
+# URL du repo yemaya-make sur GitHub.
+DEFAULT_REPO_URL = "https://github.com/athoth-npm/yemaya-make"
 
 
 ## @brief Renvoie le repertoire home de yemaya (env YEMAYA_HOME, sinon ~/.yemaya).
