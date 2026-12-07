@@ -1,0 +1,1382 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Architecture de Build Workspace & Visibilité des Symboles C</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600&family=Inter:wght@300;400;500;600;700&display=swap');
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #0b0f19;
+            color: #cbd5e1;
+        }
+
+        code, pre {
+            font-family: 'Fira Code', monospace;
+        }
+
+        .custom-scrollbar::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-track {
+            background: #1e293b;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb {
+            background: #475569;
+            border-radius: 4px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+            background: #64748b;
+        }
+
+        .token-target { color: #f43f5e; font-weight: bold; }
+
+        .hljs { color: #cbd5e1; background: transparent; }
+        .hljs-keyword { color: #f472b6; font-weight: 600; }
+        .hljs-meta, .hljs-symbol { color: #38bdf8; font-weight: 600; }
+        .hljs-string, .hljs-attribute { color: #a3e635; }
+        .hljs-comment { color: #64748b; font-style: italic; }
+        .hljs-title, .hljs-function_ { color: #60a5fa; }
+        .hljs-number, .hljs-literal { color: #fbbf24; }
+        .hljs-type, .hljs-built_in { color: #c084fc; }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col custom-scrollbar pb-16">
+
+    <!-- Header Navigation -->
+    <header class="bg-slate-900/80 backdrop-blur border-b border-slate-800 sticky top-0 z-40">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+            <div class="flex items-center space-x-3">
+                <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-cyan-500 to-blue-600 flex items-center justify-center text-white shadow-lg shadow-cyan-500/20">
+                    <i class="fa-solid fa-cubes text-lg"></i>
+                </div>
+                <div>
+                    <h1 class="text-lg font-bold text-white tracking-wide" data-i18n="nav.title"></h1>
+                    <p class="text-xs text-slate-400" data-i18n="nav.subtitle"></p>
+                </div>
+            </div>
+            <div class="flex items-center space-x-4">
+                <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-cyan-950 text-cyan-400 border border-cyan-800">
+                    <i class="fa-solid fa-layer-group mr-1.5"></i> Dual-Target Engine v5.1
+                </span>
+
+                <!-- Menu Déroulant de Sélection de Langue avec Drapeaux SVG -->
+                <div class="relative inline-block text-left">
+                    <button id="langMenuBtn" onclick="toggleLangMenu()" class="inline-flex items-center space-x-2 px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-semibold transition">
+                        <span id="currentLangFlag" class="w-5 h-3.5 flex items-center overflow-hidden rounded-sm"></span>
+                        <i class="fa-solid fa-chevron-down text-[10px] text-slate-400"></i>
+                    </button>
+
+                    <div id="langMenuDropdown" class="hidden absolute right-0 mt-2 w-32 rounded-xl bg-slate-900 border border-slate-800 shadow-2xl py-1 z-50">
+                        <button onclick="setLanguage('fr')" class="w-full text-left px-3 py-2 text-xs font-medium text-slate-200 hover:bg-slate-800 flex items-center space-x-2.5">
+                            <span class="w-5 h-3.5 flex items-center overflow-hidden rounded-sm shrink-0">
+                                <svg class="w-full h-full object-cover" viewBox="0 0 900 600"><rect width="300" height="600" fill="#002395"/><rect x="300" width="300" height="600" fill="#fff"/><rect x="600" width="300" height="600" fill="#ED2939"/></svg>
+                            </span>
+                            <span>Français</span>
+                        </button>
+                        <button onclick="setLanguage('en')" class="w-full text-left px-3 py-2 text-xs font-medium text-slate-200 hover:bg-slate-800 flex items-center space-x-2.5">
+                            <span class="w-5 h-3.5 flex items-center overflow-hidden rounded-sm shrink-0">
+                                <svg class="w-full h-full object-cover" viewBox="0 0 640 480"><path fill="#012169" d="M0 0h640v480H0z"/><path fill="#fff" d="m75 0 245 184L565 0h75v55L400 240l240 180v60h-75L320 295 80 480H0v-55l240-185L0 55V0h75z"/><path fill="#C8102E" d="m424 280 216 163v37h-50L370 315l54-35zm166-280 20L370 195l50-35 170-160h-10zM0 443l210-158 50 35L50 480H0v-37zm0-403L210 195l-50 35L0 70V40z"/><path fill="#fff" d="M240 0v480h160V0H240zM0 160v160h640V160H0z"/><path fill="#C8102E" d="M270 0v480h100V0H270zM0 190v100h640V190H0z"/></svg>
+                            </span>
+                            <span>English</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Container -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-12">
+
+        <!-- Hero & Core Concepts Matrix -->
+        <section class="grid grid-cols-1 lg:grid-cols-3 gap-8 items-stretch">
+            <div class="lg:col-span-2 bg-slate-900 border border-slate-800 rounded-2xl p-6 sm:p-8 flex flex-col justify-between shadow-xl">
+                <div>
+                    <div class="flex items-center space-x-2 text-cyan-400 text-sm font-semibold mb-2">
+                        <i class="fa-solid fa-microchip"></i>
+                        <span data-i18n="hero.badge"></span>
+                    </div>
+                    <h2 class="text-2xl sm:text-3xl font-extrabold text-white mb-4" data-i18n="hero.title"></h2>
+                    
+                    <div class="space-y-4 text-slate-300 leading-relaxed text-sm">
+                        <p data-i18n="hero.p1"></p>
+                        
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 my-4">
+                            <div class="bg-slate-950 p-4 rounded-xl border border-slate-800/80">
+                                <div class="text-xs font-bold text-amber-400 uppercase tracking-wider mb-1 flex items-center">
+                                    <i class="fa-solid fa-box-archive mr-1.5"></i> <span data-i18n="hero.box1.title"></span>
+                                </div>
+                                <p class="text-xs text-slate-400 leading-normal" data-i18n="hero.box1.desc"></p>
+                            </div>
+                            
+                            <div class="bg-slate-950 p-4 rounded-xl border border-slate-800/80">
+                                <div class="text-xs font-bold text-cyan-400 uppercase tracking-wider mb-1 flex items-center">
+                                    <i class="fa-solid fa-key mr-1.5"></i> <span data-i18n="hero.box2.title"></span>
+                                </div>
+                                <p class="text-xs text-slate-400 leading-normal" data-i18n="hero.box2.desc"></p>
+                            </div>
+                        </div>
+
+                        <p class="text-slate-400" data-i18n="hero.p2"></p>
+                    </div>
+                </div>
+
+                <div class="mt-6 pt-6 border-t border-slate-800/80 grid grid-cols-2 sm:grid-cols-4 gap-4 text-center">
+                    <div class="bg-slate-950 p-3 rounded-xl border border-slate-800/60">
+                        <div class="text-xs text-slate-500 mb-1" data-i18n="hero.stat1"></div>
+                        <div class="text-sm font-semibold text-emerald-400">Make/Makefile</div>
+                    </div>
+                    <div class="bg-slate-950 p-3 rounded-xl border border-slate-800/60">
+                        <div class="text-xs text-slate-500 mb-1" data-i18n="hero.stat2"></div>
+                        <div class="text-sm font-semibold text-blue-400">Make/include/declare.h</div>
+                    </div>
+                    <div class="bg-slate-950 p-3 rounded-xl border border-slate-800/60">
+                        <div class="text-xs text-slate-500 mb-1" data-i18n="hero.stat3"></div>
+                        <div class="text-sm font-semibold text-amber-400">bin/ & tmp/</div>
+                    </div>
+                    <div class="bg-slate-950 p-3 rounded-xl border border-slate-800/60">
+                        <div class="text-xs text-slate-500 mb-1" data-i18n="hero.stat4"></div>
+                        <div class="text-sm font-semibold text-rose-400">debug/bin/ & debug/tmp/</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="flex flex-col space-y-6">
+                <!-- Quick Matrix Card -->
+                <div class="bg-slate-900 border border-slate-800 rounded-2xl p-6 flex-1 flex flex-col justify-between shadow-xl">
+                    <h3 class="text-base font-bold text-white flex items-center mb-3">
+                        <i class="fa-solid fa-table-cells text-cyan-400 mr-2"></i> <span data-i18n="matrix.title"></span>
+                    </h3>
+                    <div class="space-y-3 flex-1 flex flex-col justify-center">
+                        <div class="p-3 bg-slate-950 rounded-xl border border-emerald-900/30 text-xs">
+                            <div class="font-bold text-emerald-400 mb-1">__TARGET__ == __OWNER__ (&gt;0)</div>
+                            <div class="text-slate-400" data-i18n="matrix.owner_match"></div>
+                            <div class="mt-2 text-white font-mono bg-emerald-950/60 p-1.5 rounded border border-emerald-800/40">
+                                dllexport / visibility("default")
+                            </div>
+                        </div>
+                        <div class="p-3 bg-slate-950 rounded-xl border border-blue-900/30 text-xs">
+                            <div class="font-bold text-blue-400 mb-1">__TARGET__ != __OWNER__ (ou TARGET=0)</div>
+                            <div class="text-slate-400" data-i18n="matrix.owner_mismatch"></div>
+                            <div class="mt-2 text-white font-mono bg-blue-950/60 p-1.5 rounded border border-blue-800/40">
+                                dllimport / external standard
+                            </div>
+                        </div>
+                    </div>
+                    <div class="mt-4 text-xs text-slate-500 text-center">
+                        <i class="fa-solid fa-circle-info mr-1"></i> <span data-i18n="matrix.info"></span>
+                    </div>
+                </div>
+
+                <!-- Production contract -->
+                <div class="bg-slate-900 border border-slate-800 rounded-2xl p-6 flex-1 flex flex-col justify-between shadow-xl">
+                    <h3 class="text-base font-bold text-white flex items-center mb-3">
+                        <i class="fa-solid fa-file-contract text-cyan-400 mr-2"></i> <span data-i18n="contract.title"></span>
+                    </h3>
+                    <div class="space-y-3 flex-1 flex flex-col justify-center">
+                        <div class="p-3 bg-slate-950 rounded-xl border border-emerald-900/30 text-xs">
+                            <div class="font-bold text-emerald-400 mb-1" data-i18n="contract.sub"></div>
+                            <div class="text-slate-400" data-i18n="contract.desc"></div>
+                            <div class="mt-2 text-slate-200 font-mono bg-emerald-950/60 p-1.5 rounded border border-emerald-800/40 space-y-1">
+                                <div>-I&lt;module&gt;/include</div>
+                                <div>-IMake/include</div>
+                                <div class="text-amber-300">-L&lt;module&gt;/bin <span class="text-slate-500">(Release)</span></div>
+                                <div class="text-rose-300">-L&lt;module&gt;/debug/bin <span class="text-slate-500">(Debug)</span></div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="mt-4 text-xs text-slate-500 text-center">
+                        <i class="fa-solid fa-circle-info mr-1"></i> <span data-i18n="contract.info"></span>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Command Execution & Setup Documentation Section -->
+        <section class="bg-slate-900 border border-slate-800 rounded-2xl p-6 sm:p-8 shadow-xl">
+            <h2 class="text-xl font-bold text-white mb-6 flex items-center">
+                <i class="fa-solid fa-terminal text-emerald-400 mr-3"></i> <span data-i18n="cmds.title"></span>
+            </h2>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <!-- Linux Setup -->
+                <div class="bg-slate-950 p-5 rounded-xl border border-slate-800">
+                    <div class="flex items-center space-x-2 text-sm font-bold text-slate-200 mb-3">
+                        <i class="fa-brands fa-linux text-amber-400 text-base"></i>
+                        <span data-i18n="cmds.linux.title"></span>
+                    </div>
+                    <div class="space-y-3">
+                        <div>
+                            <div class="text-xs text-slate-500 mb-1" data-i18n="cmds.linux.dbg"></div>
+                            <pre class="text-xs"><code>source ./setup debug</code></pre>
+                        </div>
+                        <div>
+                            <div class="text-xs text-slate-500 mb-1" data-i18n="cmds.linux.rel"></div>
+                            <pre class="text-xs"><code>source ./setup nodebug</code></pre>
+                        </div>
+                        <div>
+                            <div class="text-xs text-slate-500 mb-1" data-i18n="cmds.linux.make"></div>
+                            <pre class="text-xs"><code>./setup make</code></pre>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Windows Setup -->
+                <div class="bg-slate-950 p-5 rounded-xl border border-slate-800">
+                    <div class="flex items-center space-x-2 text-sm font-bold text-slate-200 mb-3">
+                        <i class="fa-brands fa-windows text-blue-400 text-base"></i>
+                        <span data-i18n="cmds.win.title"></span>
+                    </div>
+                    <div class="space-y-3">
+                        <div>
+                            <div class="text-xs text-slate-500 mb-1" data-i18n="cmds.win.dbg"></div>
+                            <pre class="text-xs"><code>setup.bat</code></pre>
+                        </div>
+                        <div>
+                            <div class="text-xs text-slate-500 mb-1" data-i18n="cmds.win.rel"></div>
+                            <pre class="text-xs"><code>setup.bat nodebug</code></pre>
+                        </div>
+                        <div>
+                            <div class="text-xs text-slate-500 mb-1" data-i18n="cmds.win.make"></div>
+                            <pre class="text-xs"><code>setup.bat make</code></pre>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- GUIDE DE MISE EN OEUVRE & WORKFLOW -->
+        <section class="bg-slate-900 border border-slate-800 rounded-2xl p-6 sm:p-8 shadow-xl">
+            <div class="flex flex-col md:flex-row md:items-center justify-between mb-8 pb-4 border-b border-slate-800">
+                <div>
+                    <h2 class="text-xl font-bold text-white flex items-center">
+                        <i class="fa-solid fa-list-check text-cyan-400 mr-3"></i> <span data-i18n="workflow.title"></span>
+                    </h2>
+                    <p class="text-sm text-slate-400 mt-1" data-i18n="workflow.subtitle"></p>
+                </div>
+                <div class="mt-2 md:mt-0 px-3 py-1 bg-slate-950 border border-slate-800 rounded-lg text-xs font-mono text-cyan-400" data-i18n="workflow.badge"></div>
+            </div>
+
+            <!-- Schéma Synthétique d'Architecture de Build -->
+            <div class="bg-slate-950 p-6 rounded-xl border border-slate-800 mb-8">
+                <div class="text-xs font-bold text-slate-400 mb-4 uppercase tracking-wider text-center flex items-center justify-center">
+                    <i class="fa-solid fa-diagram-next mr-2 text-cyan-400"></i> <span data-i18n="workflow.schema.title"></span>
+                </div>
+                <div class="grid grid-cols-1 md:grid-cols-4 gap-4 text-xs font-mono">
+                    <div class="bg-slate-900 p-4 rounded-lg border border-slate-800 flex flex-col justify-between">
+                        <div>
+                            <div class="text-amber-400 font-bold mb-1" data-i18n="workflow.s1.t"></div>
+                            <div class="text-slate-400 text-[11px] mb-2" data-i18n="workflow.s1.d"></div>
+                            <ul class="text-slate-300 space-y-1">
+                                <li>• <code>src/math_ops.c</code></li>
+                                <li>• <code>src/math_ops.h</code> <span class="text-slate-500" data-i18n="workflow.s1.pure"></span></li>
+                            </ul>
+                        </div>
+                        <div class="mt-3 text-center text-slate-500"><i class="fa-solid fa-arrow-down md:fa-arrow-right text-cyan-400"></i></div>
+                    </div>
+                    <div class="bg-slate-900 p-4 rounded-lg border border-slate-800 flex flex-col justify-between">
+                        <div>
+                            <div class="text-purple-400 font-bold mb-1" data-i18n="workflow.s2.t"></div>
+                            <div class="text-slate-400 text-[11px] mb-2" data-i18n="workflow.s2.d"></div>
+                            <div class="text-emerald-400 bg-slate-950 p-2 rounded border border-emerald-900/40">
+                                <code>include/math_ops.h</code><br>
+                                <span class="text-[10px] text-slate-400" data-i18n="workflow.s2.seal"></span>
+                            </div>
+                        </div>
+                        <div class="mt-3 text-center text-slate-500"><i class="fa-solid fa-arrow-down md:fa-arrow-right text-cyan-400"></i></div>
+                    </div>
+                    <div class="bg-slate-900 p-4 rounded-lg border border-slate-800 flex flex-col justify-between">
+                        <div>
+                            <div class="text-blue-400 font-bold mb-1" data-i18n="workflow.s3.t"></div>
+                            <div class="text-slate-400 text-[11px] mb-2" data-i18n="workflow.s3.d"></div>
+                            <div class="text-slate-300 bg-slate-950 p-2 rounded border border-slate-800">
+                                <code>tmp/math_ops64.o</code><br>
+                                <span class="text-[10px] text-amber-300" data-i18n="workflow.s3.recomp"></span>
+                            </div>
+                        </div>
+                        <div class="mt-3 text-center text-slate-500"><i class="fa-solid fa-arrow-down md:fa-arrow-right text-cyan-400"></i></div>
+                    </div>
+                    <div class="bg-slate-900 p-4 rounded-lg border border-slate-800 flex flex-col justify-between">
+                        <div>
+                            <div class="text-emerald-400 font-bold mb-1" data-i18n="workflow.s4.t"></div>
+                            <div class="text-slate-400 text-[11px] mb-2" data-i18n="workflow.s4.d"></div>
+                            <div class="text-slate-200 bg-slate-950 p-2 rounded border border-slate-800">
+                                <code>bin/libmath64.so</code><br>
+                                <span class="text-[10px] text-emerald-400" data-i18n="workflow.s4.res"></span>
+                            </div>
+                        </div>
+                        <div class="mt-3 text-center text-slate-500"><i class="fa-solid fa-check text-emerald-400"></i></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Étapes de mise en œuvre -->
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div class="bg-slate-950 p-5 rounded-xl border border-slate-800 space-y-3">
+                    <div class="flex items-center space-x-3">
+                        <span class="w-7 h-7 rounded-full bg-cyan-950 text-cyan-400 border border-cyan-800 flex items-center justify-center font-bold text-xs">1</span>
+                        <h3 class="text-sm font-bold text-white" data-i18n="step.a.t"></h3>
+                    </div>
+                    <p class="text-xs text-slate-400 leading-relaxed" data-i18n="step.a.d"></p>
+                </div>
+
+                <div class="bg-slate-950 p-5 rounded-xl border border-slate-800 space-y-3">
+                    <div class="flex items-center space-x-3">
+                        <span class="w-7 h-7 rounded-full bg-cyan-950 text-cyan-400 border border-cyan-800 flex items-center justify-center font-bold text-xs">2</span>
+                        <h3 class="text-sm font-bold text-white" data-i18n="step.b.t"></h3>
+                    </div>
+                    <p class="text-xs text-slate-400 leading-relaxed" data-i18n="step.b.d"></p>
+                    <pre class="text-xs bg-slate-900 p-2 rounded border border-slate-800 text-cyan-300 font-mono">MANIFEST = math_ops.h string_ops.h</pre>
+                </div>
+
+                <div class="bg-slate-950 p-5 rounded-xl border border-slate-800 space-y-3">
+                    <div class="flex items-center space-x-3">
+                        <span class="w-7 h-7 rounded-full bg-cyan-950 text-cyan-400 border border-cyan-800 flex items-center justify-center font-bold text-xs">3</span>
+                        <h3 class="text-sm font-bold text-white" data-i18n="step.c.t"></h3>
+                    </div>
+                    <p class="text-xs text-slate-400 leading-relaxed" data-i18n="step.c.d"></p>
+                </div>
+
+                <div class="bg-slate-950 p-5 rounded-xl border border-slate-800 space-y-3">
+                    <div class="flex items-center space-x-3">
+                        <span class="w-7 h-7 rounded-full bg-cyan-950 text-cyan-400 border border-cyan-800 flex items-center justify-center font-bold text-xs">4</span>
+                        <h3 class="text-sm font-bold text-white" data-i18n="step.d.t"></h3>
+                    </div>
+                    <p class="text-xs text-slate-400 leading-relaxed" data-i18n="step.d.d"></p>
+                </div>
+            </div>
+        </section>
+
+        <!-- SECTION : ANATOMIE D'UN MAKEFILE PROJET (.PHONY, DÉPENDANCES & GÉNÉRATION) -->
+        <section class="bg-slate-900 border border-slate-800 rounded-2xl p-6 sm:p-8 shadow-xl">
+            <div class="flex flex-col md:flex-row md:items-center justify-between mb-8 pb-4 border-b border-slate-800">
+                <div>
+                    <h2 class="text-xl font-bold text-white flex items-center">
+                        <i class="fa-solid fa-puzzle-piece text-cyan-400 mr-3"></i>
+                        <span data-i18n="anatomy.title"></span>
+                    </h2>
+                    <p class="text-sm text-slate-400 mt-1" data-i18n="anatomy.subtitle"></p>
+                </div>
+                <div class="mt-2 md:mt-0 px-3 py-1 bg-slate-950 border border-slate-800 rounded-lg text-xs font-mono text-emerald-400" data-i18n="anatomy.badge"></div>
+            </div>
+
+            <!-- Bloc 1 : .PHONY et Règles de Dépendances Explicites -->
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8">
+                <!-- Carte .PHONY -->
+                <div class="bg-slate-950 p-5 rounded-xl border border-slate-800 flex flex-col justify-between space-y-4">
+                    <div>
+                        <span class="text-xs font-bold uppercase tracking-wider text-amber-400 flex items-center mb-2">
+                            <i class="fa-solid fa-ghost mr-2"></i> <span data-i18n="anatomy.phony.title"></span>
+                        </span>
+                        <p class="text-xs text-slate-300 leading-relaxed mb-3" data-i18n="anatomy.phony.desc"></p>
+                    </div>
+                    <pre class="text-xs bg-slate-900 p-3 rounded-lg border border-slate-800 overflow-x-auto"><code class="language-makefile"># Cibles logiques (n'existent jamais à la racine du projet)
+.PHONY: all app libMath.so libMath.a
+
+all: libMath.so app</code></pre>
+                </div>
+
+                <!-- Carte Dépendances -->
+                <div class="bg-slate-950 p-5 rounded-xl border border-slate-800 flex flex-col justify-between space-y-4">
+                    <div>
+                        <span class="text-xs font-bold uppercase tracking-wider text-cyan-400 flex items-center mb-2">
+                            <i class="fa-solid fa-link mr-2"></i> <span data-i18n="anatomy.deps.title"></span>
+                        </span>
+                        <ul class="text-xs text-slate-300 space-y-2 leading-relaxed mb-3">
+                            <li data-i18n="anatomy.deps.l1"></li>
+                            <li data-i18n="anatomy.deps.l2"></li>
+                            <li data-i18n="anatomy.deps.l3"></li>
+                        </ul>
+                    </div>
+                    <pre class="text-xs bg-slate-900 p-3 rounded-lg border border-slate-800 overflow-x-auto"><code class="language-makefile">MANIFEST = math_ops.h
+
+# Dépendances directes de la cible (headers + librairies)
+app: ../Common/include/vec.h ../Common/bin/libCommon.a</code></pre>
+                </div>
+            </div>
+
+            <!-- Bloc 2 : Preview Interactive de Makefiles Projets -->
+            <div class="bg-slate-950 border border-slate-800 rounded-xl p-5 mb-8">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 mb-4 border-b border-slate-800">
+                    <div>
+                        <span class="text-xs font-bold uppercase tracking-wider text-emerald-400 flex items-center">
+                            <i class="fa-solid fa-eye mr-2"></i> <span data-i18n="anatomy.preview.title"></span>
+                        </span>
+                        <p class="text-xs text-slate-400 mt-0.5" data-i18n="anatomy.preview.subtitle"></p>
+                    </div>
+                    <div class="flex flex-wrap gap-1.5 bg-slate-900 p-1 rounded-lg border border-slate-800">
+                        <button id="btn-prev-dll" onclick="setAnatomyPreview('dll')" class="px-3 py-1.5 rounded-md text-xs font-semibold transition bg-cyan-600 text-white" data-i18n="anatomy.preview.btn_dll"></button>
+                        <button id="btn-prev-static" onclick="setAnatomyPreview('static')" class="px-3 py-1.5 rounded-md text-xs font-semibold transition text-slate-300 hover:text-white" data-i18n="anatomy.preview.btn_static"></button>
+                        <button id="btn-prev-exe" onclick="setAnatomyPreview('exe')" class="px-3 py-1.5 rounded-md text-xs font-semibold transition text-slate-300 hover:text-white" data-i18n="anatomy.preview.btn_exe"></button>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+                    <!-- Code Makefile Preview -->
+                    <div class="lg:col-span-6">
+                        <div class="text-[11px] font-mono text-slate-400 mb-1.5" id="preview-filename"></div>
+                        <pre class="text-xs bg-slate-900 p-4 rounded-xl border border-slate-800 overflow-x-auto"><code id="preview-makefile-code" class="language-makefile"></code></pre>
+                    </div>
+
+                    <!-- Résultats générés pour ce cas -->
+                    <div class="lg:col-span-6 space-y-3" id="preview-outputs"></div>
+                </div>
+            </div>
+
+            <!-- Bloc 3 : Récapitulatif synthétique par phase (Headers / Compilation / Link) -->
+            <div>
+                <h3 class="text-sm font-bold text-white uppercase tracking-wider mb-4 flex items-center">
+                    <i class="fa-solid fa-industry text-purple-400 mr-2"></i>
+                    <span data-i18n="anatomy.gen.title"></span>
+                </h3>
+
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                    <!-- Cas A : Headers -->
+                    <div class="bg-slate-950 p-5 rounded-xl border border-slate-800 space-y-3">
+                        <div class="flex items-center justify-between">
+                            <span class="text-xs font-bold text-purple-400" data-i18n="anatomy.gen.h.title"></span>
+                            <span class="text-[10px] font-mono px-2 py-0.5 rounded bg-purple-950 text-purple-300 border border-purple-800/50">include/</span>
+                        </div>
+                        <div class="bg-slate-900 p-3 rounded-lg border border-slate-800 text-xs font-mono space-y-2">
+                            <div class="text-slate-500 text-[11px]" data-i18n="anatomy.gen.h.out1"></div>
+                            <div class="text-emerald-400">Math/include/math_ops.h</div>
+                            <div class="text-slate-400 text-[10px]" data-i18n="anatomy.gen.h.d1"></div>
+                            <div class="text-slate-500 text-[11px] pt-1" data-i18n="anatomy.gen.h.out2"></div>
+                            <div class="text-cyan-400">Common/include/vec.h</div>
+                            <div class="text-slate-400 text-[10px]" data-i18n="anatomy.gen.h.d2"></div>
+                        </div>
+                    </div>
+
+                    <!-- Cas B : Compilation -->
+                    <div class="bg-slate-950 p-5 rounded-xl border border-slate-800 space-y-3">
+                        <div class="flex items-center justify-between">
+                            <span class="text-xs font-bold text-blue-400" data-i18n="anatomy.gen.c.title"></span>
+                            <span class="text-[10px] font-mono px-2 py-0.5 rounded bg-blue-950 text-blue-300 border border-blue-800/50">[debug/]tmp/</span>
+                        </div>
+                        <div class="bg-slate-900 p-3 rounded-lg border border-slate-800 text-xs font-mono space-y-2">
+                            <div class="text-slate-500 text-[11px]" data-i18n="anatomy.gen.c.out1"></div>
+                            <div class="text-amber-300">tmp/math_ops64x.o <span class="text-slate-500">(Linux)</span></div>
+                            <div class="text-amber-300">debug/tmp/math_ops64w.o <span class="text-slate-500">(Win)</span></div>
+                            <div class="text-slate-400 text-[10px] pt-1 leading-normal" data-i18n="anatomy.gen.c.detail"></div>
+                        </div>
+                    </div>
+
+                    <!-- Cas C : Édition des liens -->
+                    <div class="bg-slate-950 p-5 rounded-xl border border-slate-800 space-y-3">
+                        <div class="flex items-center justify-between">
+                            <span class="text-xs font-bold text-emerald-400" data-i18n="anatomy.gen.l.title"></span>
+                            <span class="text-[10px] font-mono px-2 py-0.5 rounded bg-emerald-950 text-emerald-300 border border-emerald-800/50">[debug/]bin/</span>
+                        </div>
+                        <div class="bg-slate-900 p-3 rounded-lg border border-slate-800 text-xs font-mono space-y-1.5">
+                            <div><span class="text-slate-500">app ➔</span> <span class="text-emerald-400">bin/app64</span> <span class="text-slate-500">/ app64.exe</span></div>
+                            <div><span class="text-slate-500">libMath.a ➔</span> <span class="text-amber-300">bin/libMath64x.a</span></div>
+                            <div><span class="text-slate-500">libMath.so ➔</span> <span class="text-cyan-400">bin/libMath64.so</span></div>
+                            <div class="text-slate-400 text-[10px] pt-1 leading-normal" data-i18n="anatomy.gen.l.detail"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Structure d'arborescence des sous-répertoires -->
+        <section class="bg-slate-900 border border-slate-800 rounded-2xl p-6 sm:p-8 shadow-xl">
+            <div class="flex flex-col md:flex-row md:items-center justify-between mb-6 pb-4 border-b border-slate-800">
+                <div>
+                    <h2 class="text-xl font-bold text-white flex items-center">
+                        <i class="fa-solid fa-folder-tree text-cyan-400 mr-3"></i> <span data-i18n="tree.title"></span>
+                    </h2>
+                    <p class="text-sm text-slate-400 mt-1" data-i18n="tree.subtitle"></p>
+                </div>
+                <div class="mt-2 md:mt-0 px-3 py-1 bg-slate-950 border border-slate-800 rounded-lg text-xs font-mono text-amber-400" data-i18n="tree.root"></div>
+            </div>
+
+            <div class="bg-slate-950 p-6 rounded-xl border border-slate-800 font-mono text-xs leading-relaxed text-slate-300">
+                <div class="text-emerald-400 font-bold mb-2"><i class="fa-regular fa-folder-open text-amber-400 mr-1.5"></i> ./ <span data-i18n="tree.root_desc"></span></div>
+                <div class="pl-4 border-l-2 border-slate-800 space-y-1">
+                    <div>├── <i class="fa-regular fa-folder text-cyan-400"></i> <span class="text-cyan-300 font-bold">Make/</span> <span class="text-slate-500" data-i18n="tree.make_desc"></span></div>
+                    <div class="pl-6 border-l-2 border-slate-800 space-y-1">
+                        <div>├── <i class="fa-solid fa-terminal text-emerald-400"></i> <span class="text-white font-bold">setup</span> <span class="text-slate-500" data-i18n="tree.setup_sh"></span></div>
+                        <div>├── <i class="fa-solid fa-terminal text-blue-400"></i> <span class="text-white font-bold">setup.bat</span> <span class="text-slate-500" data-i18n="tree.setup_bat"></span></div>
+                        <div>├── <i class="fa-regular fa-folder text-purple-400"></i> <span class="text-purple-300 font-bold">include/</span></div>
+                        <div class="pl-6 border-l-2 border-slate-800">
+                            <div>└── <i class="fa-solid fa-file-code text-purple-400"></i> declare.h <span class="text-slate-500" data-i18n="tree.declare"></span></div>
+                        </div>
+                        <div>└── <i class="fa-solid fa-gears text-cyan-400"></i> <span class="text-white font-bold">Makefile</span> <span class="text-slate-500" data-i18n="tree.master_make"></span></div>
+                    </div>
+                    <div class="py-1">├── <i class="fa-regular fa-folder text-amber-400"></i> <span class="text-amber-300 font-bold">Common/</span> <span class="text-slate-500" data-i18n="tree.common_desc"></span></div>
+                    <div class="pl-6 border-l-2 border-slate-800 space-y-1">
+                        <div>├── <i class="fa-regular fa-folder text-slate-400"></i> src/ <span class="text-slate-500" data-i18n="tree.src_desc"></span></div>
+                        <div>├── <i class="fa-regular fa-folder text-emerald-400"></i> include/ <span class="text-slate-500" data-i18n="tree.inc_desc"></span></div>
+                        <div>├── <i class="fa-regular fa-folder text-purple-400"></i> tmp/ <span class="text-slate-500" data-i18n="tree.tmp_rel"></span></div>
+                        <div>├── <i class="fa-regular fa-folder text-slate-400"></i> bin/ <span class="text-slate-500" data-i18n="tree.bin_rel"></span></div>
+                        <div>├── <i class="fa-regular fa-folder text-rose-400"></i> debug/ <span class="text-slate-500" data-i18n="tree.dbg_desc"></span></div>
+                        <div class="pl-6 border-l-2 border-slate-800 space-y-1">
+                            <div>├── <i class="fa-regular fa-folder text-amber-400"></i> tmp/ <span class="text-slate-500" data-i18n="tree.tmp_dbg"></span></div>
+                            <div>└── <i class="fa-regular fa-folder text-rose-400"></i> bin/ <span class="text-slate-500" data-i18n="tree.bin_dbg"></span></div>
+                        </div>
+                        <div>└── <i class="fa-solid fa-file-code text-rose-400"></i> Makefile</div>
+                    </div>
+                    <div class="py-1">└── <i class="fa-regular fa-folder text-emerald-400"></i> <span class="text-emerald-300 font-bold">Math/</span> <span class="text-slate-500" data-i18n="tree.math_desc"></span></div>
+                    <div class="pl-6 border-l-2 border-slate-800 space-y-1">
+                        <div>├── <i class="fa-regular fa-folder text-slate-400"></i> src/ <span class="text-slate-500" data-i18n="tree.math_src"></span></div>
+                        <div>├── <i class="fa-regular fa-folder text-emerald-400"></i> include/ <span class="text-slate-500" data-i18n="tree.math_inc"></span></div>
+                        <div>├── <i class="fa-regular fa-folder text-purple-400"></i> tmp/ <span class="text-slate-500" data-i18n="tree.tmp_rel"></span></div>
+                        <div>├── <i class="fa-regular fa-folder text-slate-400"></i> bin/ <span class="text-slate-500" data-i18n="tree.math_bin_rel"></span></div>
+                        <div>├── <i class="fa-regular fa-folder text-rose-400"></i> debug/ <span class="text-slate-500" data-i18n="tree.dbg_desc"></span></div>
+                        <div class="pl-6 border-l-2 border-slate-800 space-y-1">
+                            <div>├── <i class="fa-regular fa-folder text-amber-400"></i> tmp/ <span class="text-slate-500" data-i18n="tree.tmp_dbg"></span></div>
+                            <div>└── <i class="fa-regular fa-folder text-rose-400"></i> bin/ <span class="text-slate-500" data-i18n="tree.math_bin_dbg"></span></div>
+                        </div>
+                        <div>└── <i class="fa-solid fa-file-code text-rose-400"></i> Makefile</div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Interactive Workflow Simulator Section -->
+        <section class="bg-slate-900 border border-slate-800 rounded-2xl p-6 sm:p-8 shadow-xl">
+            <div class="flex flex-col md:flex-row md:items-center justify-between mb-8 pb-4 border-b border-slate-800">
+                <div>
+                    <h2 class="text-xl font-bold text-white flex items-center">
+                        <i class="fa-solid fa-diagram-project text-cyan-400 mr-3"></i> <span data-i18n="sim.title"></span>
+                    </h2>
+                    <p class="text-sm text-slate-400 mt-1" data-i18n="sim.subtitle"></p>
+                </div>
+                <div class="mt-4 md:mt-0 flex items-center space-x-2 bg-slate-950 p-1.5 rounded-xl border border-slate-800">
+                    <button id="btn-comp-math" onclick="setSimState('math')" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition-all bg-amber-600 text-white shadow">
+                        libMath.so (OWNER=29841)
+                    </button>
+                    <button id="btn-comp-string" onclick="setSimState('string')" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition-all bg-slate-800 text-slate-300 hover:text-white">
+                        libString.so (OWNER=84920)
+                    </button>
+                    <button id="btn-comp-app" onclick="setSimState('app')" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition-all bg-slate-800 text-slate-300 hover:text-white">
+                        app (TARGET=0)
+                    </button>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                <!-- Node 1: libMath -->
+                <div id="sim-card-math" class="bg-slate-950 border-2 border-amber-500 rounded-xl p-5 shadow-lg shadow-amber-500/10 transition-all">
+                    <div class="flex items-center justify-between mb-3">
+                        <span class="text-xs font-bold px-2 py-1 bg-amber-950 text-amber-400 rounded border border-amber-800">include/math_ops.h</span>
+                        <span id="badge-math" class="text-xs font-semibold px-2 py-0.5 rounded bg-emerald-950 text-emerald-400 border border-emerald-800">Export Mode</span>
+                    </div>
+                    <h3 class="text-lg font-bold text-white mb-1">libMath (.so / .dll)</h3>
+                    <p class="text-xs text-slate-400 mb-4"><span data-i18n="sim.sealed"></span>: <code>29841</code></p>
+                    <div class="space-y-2 text-xs font-mono bg-slate-900 p-3 rounded-lg border border-slate-800">
+                        <div class="text-slate-500" data-i18n="sim.eval_comment"></div>
+                        <div id="code-eval-math" class="text-emerald-300 font-bold">__PUBLIC__ ➔ dllexport</div>
+                    </div>
+                </div>
+
+                <!-- Node 2: libString -->
+                <div id="sim-card-string" class="bg-slate-950 border border-slate-800 rounded-xl p-5 transition-all opacity-80">
+                    <div class="flex items-center justify-between mb-3">
+                        <span class="text-xs font-bold px-2 py-1 bg-purple-950 text-purple-400 rounded border border-purple-800">include/string_ops.h</span>
+                        <span id="badge-string" class="text-xs font-semibold px-2 py-0.5 rounded bg-blue-950 text-blue-400 border border-blue-800">Import Mode</span>
+                    </div>
+                    <h3 class="text-lg font-bold text-white mb-1">libString (.so / .dll)</h3>
+                    <p class="text-xs text-slate-400 mb-4"><span data-i18n="sim.sealed"></span>: <code>84920</code></p>
+                    <div class="space-y-2 text-xs font-mono bg-slate-900 p-3 rounded-lg border border-slate-800">
+                        <div class="text-slate-500" data-i18n="sim.eval_comment"></div>
+                        <div id="code-eval-string" class="text-blue-300 font-bold">__PUBLIC__ ➔ dllimport</div>
+                    </div>
+                </div>
+
+                <!-- Node 3: Result / Explanation -->
+                <div class="bg-slate-950 border border-slate-800 rounded-xl p-5 flex flex-col justify-between">
+                    <div>
+                        <div class="text-xs font-bold text-cyan-400 mb-2 uppercase tracking-wider" data-i18n="sim.analysis.title"></div>
+                        <div id="sim-explanation" class="text-xs text-slate-300 leading-relaxed space-y-2"></div>
+                    </div>
+                    <div id="sim-status-box" class="mt-4 p-3 rounded-lg bg-slate-900 border border-slate-800 text-xs font-mono text-cyan-300"></div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Source Code Explorer Section (Tabs) -->
+        <section class="bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden shadow-xl">
+            <div class="p-6 border-b border-slate-800 flex flex-col md:flex-row md:items-center justify-between gap-4">
+                <div>
+                    <h2 class="text-xl font-bold text-white flex items-center">
+                        <i class="fa-solid fa-code text-cyan-400 mr-3"></i> <span data-i18n="code.title"></span>
+                    </h2>
+                    <p class="text-sm text-slate-400 mt-1" data-i18n="code.subtitle"></p>
+                </div>
+            </div>
+
+            <!-- Barre de secours : mode double-clic (file://) -->
+            <div id="offline-bar" class="hidden mx-6 mt-4 p-3 rounded-xl bg-amber-950/40 border border-amber-700/50 flex flex-col sm:flex-row sm:items-center gap-3 text-xs">
+                <span class="text-amber-300 leading-relaxed" data-i18n="code.offline_msg"></span>
+                <button onclick="pickCodeFolder()" class="shrink-0 px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-500 text-white font-semibold transition">
+                    <i class="fa-solid fa-folder-open mr-1.5"></i> <span data-i18n="code.load_btn"></span>
+                </button>
+            </div>
+
+            <!-- Statut : fichiers bruts chargés -->
+            <div id="code-status" class="hidden mx-6 mt-4 px-3 py-2 rounded-lg bg-slate-900 border border-slate-800 text-xs text-slate-400 flex items-center gap-3">
+                <i class="fa-solid fa-circle-check text-emerald-400"></i>
+                <span id="code-status-text"></span>
+                <button onclick="refreshCode()" class="ml-auto shrink-0 px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 transition">
+                    <i class="fa-solid fa-rotate mr-1"></i><span data-i18n="code.reload_btn"></span>
+                </button>
+            </div>
+
+            <!-- Tab Navigation Bar -->
+            <div class="flex items-center space-x-1 bg-slate-950 px-4 pt-3 border-b border-slate-800 overflow-x-auto custom-scrollbar">
+                <button onclick="switchTab('setup-sh')" id="tab-setup-sh" class="px-4 py-2.5 text-xs font-semibold rounded-t-lg transition-all border-t-2 border-transparent text-slate-400 hover:text-slate-200">
+                    <i class="fa-brands fa-linux text-emerald-400 mr-1.5"></i> Make/setup (Linux)
+                </button>
+                <button onclick="switchTab('setup-bat')" id="tab-setup-bat" class="px-4 py-2.5 text-xs font-semibold rounded-t-lg transition-all border-t-2 border-transparent text-slate-400 hover:text-slate-200">
+                    <i class="fa-brands fa-windows text-blue-400 mr-1.5"></i> Make/setup.bat (Windows)
+                </button>
+                <button onclick="switchTab('make-master')" id="tab-make-master" class="px-4 py-2.5 text-xs font-semibold rounded-t-lg transition-all border-t-2 border-transparent text-slate-400 hover:text-slate-200">
+                    <i class="fa-solid fa-gears text-blue-400 mr-1.5"></i> Make/Makefile
+                </button>
+                <button onclick="switchTab('declare-h')" id="tab-declare-h" class="px-4 py-2.5 text-xs font-semibold rounded-t-lg transition-all border-t-2 border-transparent text-slate-400 hover:text-slate-200">
+                    <i class="fa-solid fa-file-shield text-purple-400 mr-1.5"></i> Make/include/declare.h
+                </button>
+                <button onclick="switchTab('public-math-h')" id="tab-public-math-h" class="px-4 py-2.5 text-xs font-semibold rounded-t-lg transition-all border-t-2 border-transparent text-slate-400 hover:text-slate-200">
+                    <i class="fa-solid fa-file-export text-emerald-400 mr-1.5"></i> Math/include/math_ops.h
+                </button>
+                <button onclick="switchTab('public-string-h')" id="tab-public-string-h" class="px-4 py-2.5 text-xs font-semibold rounded-t-lg transition-all border-t-2 border-transparent text-slate-400 hover:text-slate-200">
+                    <i class="fa-solid fa-file-export text-emerald-400 mr-1.5"></i> Math/include/string_ops.h
+                </button>
+                <button onclick="switchTab('src-h')" id="tab-src-h" class="px-4 py-2.5 text-xs font-semibold rounded-t-lg transition-all border-t-2 border-transparent text-slate-400 hover:text-slate-200">
+                    <i class="fa-solid fa-file-lines text-amber-400 mr-1.5"></i> Math/src/math_ops.h
+                </button>
+                <button onclick="switchTab('src-c')" id="tab-src-c" class="px-4 py-2.5 text-xs font-semibold rounded-t-lg transition-all border-t-2 border-transparent text-slate-400 hover:text-slate-200">
+                    <i class="fa-solid fa-file-code text-amber-400 mr-1.5"></i> Math/src/math_ops.c
+                </button>
+                <button onclick="switchTab('string-h')" id="tab-string-h" class="px-4 py-2.5 text-xs font-semibold rounded-t-lg transition-all border-t-2 border-transparent text-slate-400 hover:text-slate-200">
+                    <i class="fa-solid fa-file-lines text-cyan-400 mr-1.5"></i> Math/src/string_ops.h
+                </button>
+                <button onclick="switchTab('string-c')" id="tab-string-c" class="px-4 py-2.5 text-xs font-semibold rounded-t-lg transition-all border-t-2 border-transparent text-slate-400 hover:text-slate-200">
+                    <i class="fa-solid fa-file-code text-cyan-400 mr-1.5"></i> Math/src/string_ops.c
+                </button>
+                <button onclick="switchTab('main-c')" id="tab-main-c" class="px-4 py-2.5 text-xs font-semibold rounded-t-lg transition-all border-t-2 border-transparent text-slate-400 hover:text-slate-200">
+                    <i class="fa-solid fa-terminal text-emerald-400 mr-1.5"></i> Math/src/main.c
+                </button>
+                <button onclick="switchTab('make-proj')" id="tab-make-proj" class="px-4 py-2.5 text-xs font-semibold rounded-t-lg transition-all border-t-2 border-transparent text-slate-400 hover:text-slate-200">
+                    <i class="fa-solid fa-screwdriver-wrench text-rose-400 mr-1.5"></i> Math/Makefile
+                </button>
+            </div>
+
+            <!-- Code Viewing Area -->
+            <div class="p-6 bg-slate-950 relative">
+                <button onclick="copyCurrentCode()" class="absolute top-8 right-8 px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs rounded-lg transition border border-slate-700 flex items-center space-x-1.5 z-10">
+                    <i class="fa-regular fa-copy"></i>
+                    <span data-i18n="code.copy_btn"></span>
+                </button>
+
+                <!-- Tab Contents -->
+                <div id="content-setup-sh" class="tab-content hidden">
+                    <div class="text-xs text-slate-400 mb-2">// File: Make/setup - Script Bash d'initialisation du Workspace sous Linux</div>
+                    <pre class="custom-scrollbar overflow-auto max-h-[70vh]"><code class="language-bash" data-src="setup"></code></pre>
+                </div>
+                <div id="content-setup-bat" class="tab-content hidden">
+                    <div class="text-xs text-slate-400 mb-2">// File: Make/setup.bat - Script Batch d'initialisation du Workspace sous Windows</div>
+                    <pre class="custom-scrollbar overflow-auto max-h-[70vh]"><code class="language-batch" data-src="setup.bat"></code></pre>
+                </div>
+                <div id="content-make-master" class="tab-content hidden">
+                    <div class="text-xs text-slate-400 mb-2">// File: Make/Makefile - Makefile Généralisé avec Gestion Debug/Release</div>
+                    <pre class="custom-scrollbar overflow-auto max-h-[70vh]"><code class="language-makefile" data-src="Makefile"></code></pre>
+                </div>
+                <div id="content-declare-h" class="tab-content hidden">
+                    <div class="text-xs text-slate-400 mb-2">// File: Make/include/declare.h - Gestion unifiée de visibilité</div>
+                    <pre class="custom-scrollbar overflow-auto max-h-[70vh]"><code class="language-c" data-src="include/declare.h"></code></pre>
+                </div>
+                <div id="content-public-math-h" class="tab-content hidden">
+                    <div class="text-xs text-slate-400 mb-2">// File: Math/include/math_ops.h - Header public assemblé automatiquement</div>
+                    <pre class="custom-scrollbar overflow-auto max-h-[70vh]"><code class="language-c" data-src="doc/include/math_ops.h"></code></pre>
+                </div>
+                <div id="content-public-string-h" class="tab-content hidden">
+                    <div class="text-xs text-slate-400 mb-2">// File: Math/include/string_ops.h - Header public assemblé automatiquement</div>
+                    <pre class="custom-scrollbar overflow-auto max-h-[70vh]"><code class="language-c" data-src="doc/include/string_ops.h"></code></pre>
+                </div>
+                <div id="content-src-h" class="tab-content hidden">
+                    <div class="text-xs text-slate-400 mb-2">// File: Math/src/math_ops.h - Header de code pur</div>
+                    <pre class="custom-scrollbar overflow-auto max-h-[70vh]"><code class="language-c" data-src="doc/src/math_ops.h"></code></pre>
+                </div>
+                <div id="content-src-c" class="tab-content hidden">
+                    <div class="text-xs text-slate-400 mb-2">// File: Math/src/math_ops.c - Implémentation du module Math</div>
+                    <pre class="custom-scrollbar overflow-auto max-h-[70vh]"><code class="language-c" data-src="doc/src/math_ops.c"></code></pre>
+                </div>
+                <div id="content-string-h" class="tab-content hidden">
+                    <div class="text-xs text-slate-400 mb-2">// File: Math/src/string_ops.h - Header de code pur</div>
+                    <pre class="custom-scrollbar overflow-auto max-h-[70vh]"><code class="language-c" data-src="doc/src/string_ops.h"></code></pre>
+                </div>
+                <div id="content-string-c" class="tab-content hidden">
+                    <div class="text-xs text-slate-400 mb-2">// File: Math/src/string_ops.c - Implémentation du module String</div>
+                    <pre class="custom-scrollbar overflow-auto max-h-[70vh]"><code class="language-c" data-src="doc/src/string_ops.c"></code></pre>
+                </div>
+                <div id="content-main-c" class="tab-content hidden">
+                    <div class="text-xs text-slate-400 mb-2">// File: Math/src/main.c - Application finale</div>
+                    <pre class="custom-scrollbar overflow-auto max-h-[70vh]"><code class="language-c" data-src="doc/src/main.c"></code></pre>
+                </div>
+                <div id="content-make-proj" class="tab-content hidden">
+                    <div class="text-xs text-slate-400 mb-2">// File: Math/Makefile - Exemple Makefile projet</div>
+                    <pre class="custom-scrollbar overflow-auto max-h-[70vh]"><code class="language-makefile" data-src="doc/Makefile"></code></pre>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Footer Fixe -->
+    <footer class="bg-slate-950/90 backdrop-blur border-t border-slate-800 py-3 fixed bottom-0 left-0 right-0 z-50">
+        <div class="max-w-7xl mx-auto px-4 text-center text-xs text-slate-400 space-y-0.5">
+            <div data-i18n="footer.text"></div>
+            <div class="text-slate-500 text-[11px]" data-i18n="footer.copy"></div>
+        </div>
+    </footer>
+
+    <!-- Sélecteur de dossier -->
+    <input type="file" id="legacy-file-input" webkitdirectory multiple class="hidden">
+
+    <!-- Script de Traduction & Simulation -->
+    <script>
+        let currentLang = 'fr';
+        let currentTab = 'make-master';
+        let currentAnatomyMode = 'dll';
+        let dirHandle = null;
+
+        const translations = {
+            fr: {
+                "nav.title": "Workspace Framework & System Build",
+                "nav.subtitle": "Headers Publics Autonomes, Hachage Automatique & Visibilité C",
+                "hero.badge": "CONCEPT D'ARCHITECTURE WORKSPACE",
+                "hero.title": "Manifestes Publics Directs & Isolation Debug/Release",
+                "hero.p1": "L'architecture repose sur la séparation stricte entre le <strong>code d'implémentation pur</strong> et l'<strong>interface d'exportation binaire</strong>. Contrairement aux approches traditionnelles où les macros de visibilité (<code>dllexport</code> / <code>dllimport</code>) sont directement polluées dans le code source (<code>src/</code>), le framework délègue cette responsabilité au moteur de build.",
+                "hero.box1.title": "Isolation Stricte des Artéfacts",
+                "hero.box1.desc": "Les sorties de compilation sont étanches. En <strong>Release</strong>, tout est généré dans <code class=\"text-amber-400 bg-slate-900 px-1 py-0.5 rounded\">bin/</code> et <code class=\"text-amber-400 bg-slate-900 px-1 py-0.5 rounded\">tmp/</code>. En <strong>Debug</strong> (<code class=\"text-cyan-300\">DEBUG=yes</code>), la sous-arborescence <code class=\"text-emerald-400 bg-slate-900 px-1 py-0.5 rounded\">debug/</code> isole intégralement les fichiers objets (<code class=\"text-rose-400\">debug/tmp/</code>) et les binaires instrumentés (<code class=\"text-rose-400\">debug/bin/</code>).",
+                "hero.box2.title": "Scellement par Clé d'Empreinte (MD5)",
+                "hero.box2.desc": "Le Makefile maître attribue à chaque module un identifiant numérique unique <code>__TARGET__</code> via le hachage <code>MD5</code> (32 bits) de son nom. Ce hachage est scellé sous la macro <code class=\"text-amber-300\">__OWNER__</code> lors de la création automatique du manifeste public dans <code class=\"text-emerald-400 bg-slate-900 px-1 py-0.5 rounded\">include/</code>.",
+                "hero.p2": "Lors de la passe de pré-procédure, l'en-tête pivot <code class=\"text-purple-400 bg-slate-800 px-1.5 py-0.5 rounded\">Make/include/declare.h</code> confronte silencieusement l'<code class=\"text-amber-300\">__OWNER__</code> scellé dans le header avec le <code class=\"text-rose-400\">__TARGET__</code> du module en cours de compilation : si les empreintes correspondent, le symbole est exporté ; dans le cas contraire (ou lors de la consommation par un binaire tiers), il bascule automatiquement en importation.",
+                "hero.stat1": "Make Central",
+                "hero.stat2": "Header Pivot",
+                "hero.stat3": "Mode Release",
+                "hero.stat4": "Mode Debug",
+                "matrix.title": "Matrice de Visibilité (declare.h)",
+                "matrix.owner_match": "Le header est compilé au sein de sa propre DLL.",
+                "matrix.owner_mismatch": "Inclus par un binaire consommateur ou un autre module.",
+                "matrix.info": "Garantit l'étanchéité binaire des symboles internes.",
+                "contract.title": "Contrat de Compilation",
+                "contract.sub": "Consommation Release & Debug",
+                "contract.desc": "Options pour compiler et lier contre un module :",
+                "contract.info": "Strict respect de l'isolation Debug/Release.",
+                "workflow.title": "Guide de Mise en Œuvre & Workflow de Build",
+                "workflow.subtitle": "Étapes pour créer un module, déclarer ses manifestes et intégrer la gestion granulaire des dépendances.",
+                "workflow.badge": "Cycle de Vie du Build",
+                "workflow.schema.title": "Cinématique d'assemblage et de dépendances",
+                "workflow.s1.t": "1. Fichiers Sources",
+                "workflow.s1.d": "Écrit par le développeur dans src/",
+                "workflow.s1.pure": "(code pur)",
+                "workflow.s2.t": "2. Génération Manifestes",
+                "workflow.s2.d": "Automatique si listé dans MANIFEST",
+                "workflow.s2.seal": "+ Scellement __OWNER__",
+                "workflow.s3.t": "3. Compilation Objets",
+                "workflow.s3.d": "Dépendance sur manifestes & source",
+                "workflow.s3.recomp": "Recompile si manifestes touchés",
+                "workflow.s4.t": "4. Édition des Liens",
+                "workflow.s4.d": "Génération selon la cible",
+                "workflow.s4.res": "Export / Import résolu",
+                "step.a.t": "Écriture du code pur dans src/",
+                "step.a.d": "Le développeur écrit les implémentations dans <code>src/*.c</code> et les déclarations prototypes dans <code>src/*.h</code> sans aucune référence directe à <code>declare.h</code> ou aux macros d'exportation/importation d'OS. Le code reste totalement neutre et portable.",
+                "step.b.t": "Déclaration dans MANIFEST",
+                "step.b.d": "Dans le Makefile du projet (ex: <code>Math/Makefile</code>), spécifiez la liste des headers publics via la variable <code>MANIFEST</code>. Seuls les fichiers déclarés généreront un manifeste public dans <code>include/</code>.",
+                "step.c.t": "Génération automatique des manifestes",
+                "step.c.d": "Le Makefile généralisé transforme chaque <code>src/%.h</code> listé en <code>include/%.h</code> en y injectant les garde-fous anti-redondance, l'inclusion de <code>declare.h</code> et le scellement de la clé <code>__OWNER__</code> unique au module.",
+                "step.d.t": "Cycle de Recompilation Granulaire",
+                "step.d.d": "Tous les objets <code>.o</code> du module dépendent de l'ensemble des manifestes du projet. Si un manifeste est modifié ou supprimé (<code>rm include/math_ops.h</code>), Make le régénère et recompile les objets pour éviter toute incohérence binaire.",
+                "anatomy.title": "Anatomie d'un Makefile Projet : .PHONY, Dépendances & Artéfacts",
+                "anatomy.subtitle": "Comment déclarer ses cibles virtuelles, lier les headers publics et bibliothèques en dépendance, et anticiper les fichiers générés.",
+                "anatomy.badge": "Guide & Preview Projet",
+                "anatomy.phony.title": "1. Que mettre dans .PHONY et pourquoi ?",
+                "anatomy.phony.desc": "Déclarez toutes les <strong>cibles d'entrée logiques</strong> du projet (<code>all</code>, <code>app</code>, <code>libMath.so</code>, <code>libMath.a</code>). Ces noms sont des alias virtuels : les véritables fichiers générés sont placés dans <code>bin/</code> ou <code>debug/bin/</code> avec leur suffixe d'architecture (<code>64</code>, <code>64x.a</code>, <code>64w.a</code>). Sans <code>.PHONY</code>, un fichier homonyme à la racine bloquerait l'exécution de Make.",
+                "anatomy.deps.title": "2. Que mettre en dépendance et pourquoi ?",
+                "anatomy.deps.l1": "• <strong><code>MANIFEST</code> (Headers publics locaux) :</strong> Liste les headers de <code>src/</code> à publier dans <code>include/</code> avec scellement <code>__OWNER__</code>.",
+                "anatomy.deps.l2": "• <strong>Headers externes (<code>../Common/include/vec.h</code>) :</strong> Placés en dépendance de la cible, ils ajoutent <code>-I../Common/include</code> et déclenchent la copie dynamique depuis <code>../Common/src/</code> si absents.",
+                "anatomy.deps.l3": "• <strong>Bibliothèques (<code>../Common/bin/libCommon.a</code>) :</strong> Ajoutent <code>-L../Common/bin -lCommon64x</code> (ou <code>w</code>) et lancent la compilation du sous-projet via <code>$(MAKE) -C</code>.",
+                "anatomy.preview.title": "Preview : Exemples Concrets de Makefiles Projets",
+                "anatomy.preview.subtitle": "Sélectionnez un cas d'usage pour voir le Makefile complet et les fichiers générés.",
+                "anatomy.preview.btn_dll": "1. Librairie Dynamique (.so/.dll)",
+                "anatomy.preview.btn_static": "2. Archive Statique (.a)",
+                "anatomy.preview.btn_exe": "3. Exécutable Consommateur",
+                "anatomy.gen.title": "3. Synthèse des Artéfacts Générés par Phase",
+                "anatomy.gen.h.title": "A. Headers Publics & Miroirs",
+                "anatomy.gen.h.out1": "# Via MANIFEST = math_ops.h :",
+                "anatomy.gen.h.d1": "↳ Scellé avec <code>__OWNER__</code> + <code>declare.h</code>",
+                "anatomy.gen.h.out2": "# Via dépendance externe :",
+                "anatomy.gen.h.d2": "↳ Copié depuis <code>Common/src/vec.h</code> si absent",
+                "anatomy.gen.c.title": "B. Compilation des Objets",
+                "anatomy.gen.c.out1": "# Release vs Debug (64 bits) :",
+                "anatomy.gen.c.detail": "↳ Injecte <code>-D__TARGET__=&lt;hash&gt;</code> et tous les <code>-I&lt;dir&gt;</code> des headers en dépendance.",
+                "anatomy.gen.l.title": "C. Édition des Liens (Link)",
+                "anatomy.gen.l.detail": "↳ Résout automatiquement <code>-L&lt;dir&gt;/bin</code> et <code>-l&lt;nom&gt;64[x|w]</code> pour chaque librairie liée.",
+                "tree.title": "Structure Complète des Répertoires du Workspace",
+                "tree.subtitle": "Arborescence explicite montrant l'isolation entre Release (bin/ & tmp/) et Debug (debug/bin/ & debug/tmp/).",
+                "tree.root": "Racine Workspace",
+                "tree.root_desc": "(Racine du dépôt)",
+                "tree.make_desc": "(Infrastructure centrale de compilation)",
+                "tree.setup_sh": "(Script Linux d'initialisation de l'environnement)",
+                "tree.setup_bat": "(Script Windows d'initialisation de l'environnement)",
+                "tree.declare": "(Gestionnaire universel dllexport/dllimport)",
+                "tree.master_make": "(Makefile maître invoqué via $(MAKE))",
+                "tree.common_desc": "(Module partagé)",
+                "tree.src_desc": "(Sources .c et headers purs originaux)",
+                "tree.inc_desc": "(Headers publics générés automatiquement)",
+                "tree.tmp_rel": "(Objets .o de compilation Release)",
+                "tree.bin_rel": "(Binaires Release .so, .dll, .a)",
+                "tree.dbg_desc": "(Arborescence dédiée au mode Debug)",
+                "tree.tmp_dbg": "(Objets .o de compilation Debug)",
+                "tree.bin_dbg": "(Binaires Debug .so, .dll, .a)",
+                "tree.math_desc": "(Exemple de module/bibliothèque)",
+                "tree.math_src": "(Fichiers source math_ops.c et code pur math_ops.h)",
+                "tree.math_inc": "(Header public généré : math_ops.h)",
+                "tree.math_bin_rel": "(Binaires Release libmath64.so / libmath64.dll)",
+                "tree.math_bin_dbg": "(Binaires Debug libmath64.so / libmath64.dll)",
+                "cmds.title": "Guide d'Initialisation & Commandes de Workspace",
+                "cmds.linux.title": "Environnement Linux (`setup`)",
+                "cmds.linux.dbg": "Exécution à la racine pour initialiser le PATH (Debug) :",
+                "cmds.linux.rel": "Initialiser en mode Release 64-bit :",
+                "cmds.linux.make": "Compilation globale de tous les projets :",
+                "cmds.win.title": "Environnement Windows (`setup.bat`)",
+                "cmds.win.dbg": "Exécution à la racine (Mode Debug par défaut) :",
+                "cmds.win.rel": "Initialiser en mode Release :",
+                "cmds.win.make": "Compilation globale de l'ensemble des modules :",
+                "sim.title": "Simulation Interactive de Visibilité par Header Public",
+                "sim.subtitle": "Cliquez sur une cible pour observer l'évaluation de declare.h via le header public include/math_ops.h.",
+                "sim.sealed": "OWNER scellé",
+                "sim.eval_comment": "// Évaluation via declare.h",
+                "sim.analysis.title": "Analyse de la Passe de Build",
+                "code.title": "Fichiers Sources & Configuration du Pipeline",
+                "code.subtitle": "Chaque listing est chargé dynamiquement depuis les fichiers bruts du dossier Make/ — la version courante sur disque, sans aucune copie embarquée.",
+                "code.offline_msg": "<i class=\"fa-solid fa-circle-exclamation mr-1.5\"></i> Mode double-clic (file://) : le navigateur interdit la lecture automatique des fichiers voisins. Sélectionnez le dossier <code class=\"text-amber-200\">Make/</code> pour charger les fichiers sources réels (aucune copie embarquée — toujours la dernière version).",
+                "code.load_btn": "Charger les fichiers",
+                "code.reload_btn": "Re-lire les fichiers",
+                "code.copy_btn": "Copier le Code",
+                "code.read_ok_remote": "Fichiers bruts lus en direct depuis Make/ — dernière lecture à ",
+                "code.read_ok_local": "Fichiers bruts lus depuis le dossier local — dernière lecture à ",
+                "code.err_not_loaded": " non chargé.",
+                "code.err_double_click_tip": "Mode double-clic : utilisez le bouton « Charger les fichiers » ci-dessus.",
+                "code.err_server_tip": "Vérifiez que le fichier existe sur le serveur.",
+                "code.err_missing_in_folder": "Fichier absent — sélectionnez bien le dossier Make/ .",
+                "footer.text": "System-Build Workspace Framework • Multi-Projets C & Administration Centralisée",
+                "footer.copy": "Copyright © 2005-2026 Romain Légault"
+            },
+            en: {
+                "nav.title": "Workspace Framework & System Build",
+                "nav.subtitle": "Standalone Public Headers, Automatic Hashing & C Visibility",
+                "hero.badge": "WORKSPACE ARCHITECTURE CONCEPT",
+                "hero.title": "Direct Public Manifests & Debug/Release Isolation",
+                "hero.p1": "The architecture relies on strict separation between <strong>pure implementation code</strong> and the <strong>binary export interface</strong>. Unlike traditional approaches where visibility macros (<code>dllexport</code> / <code>dllimport</code>) directly pollute source code (<code>src/</code>), the framework delegates this to the build engine.",
+                "hero.box1.title": "Strict Artifact Isolation",
+                "hero.box1.desc": "Build outputs are fully isolated. In <strong>Release</strong>, outputs go to <code class=\"text-amber-400 bg-slate-900 px-1 py-0.5 rounded\">bin/</code> and <code class=\"text-amber-400 bg-slate-900 px-1 py-0.5 rounded\">tmp/</code>. In <strong>Debug</strong> (<code class=\"text-cyan-300\">DEBUG=yes</code>), the <code class=\"text-emerald-400 bg-slate-900 px-1 py-0.5 rounded\">debug/</code> tree isolates object files (<code class=\"text-rose-400\">debug/tmp/</code>) and instrumented binaries (<code class=\"text-rose-400\">debug/bin/</code>).",
+                "hero.box2.title": "Hash Key Sealing (MD5)",
+                "hero.box2.desc": "The master Makefile assigns a unique <code>__TARGET__</code> ID to each module via 32-bit <code>MD5</code> hashing of its name. This hash is sealed under the <code class=\"text-amber-300\">__OWNER__</code> macro during automatic manifest generation in <code class=\"text-emerald-400 bg-slate-900 px-1 py-0.5 rounded\">include/</code>.",
+                "hero.p2": "During pre-processing, the pivot header <code class=\"text-purple-400 bg-slate-800 px-1.5 py-0.5 rounded\">Make/include/declare.h</code> compares the sealed <code class=\"text-amber-300\">__OWNER__</code> with the active <code class=\"text-rose-400\">__TARGET__</code>: matching hashes export symbols; mismatching hashes (or client binary builds) switch symbols to import mode.",
+                "hero.stat1": "Master Make",
+                "hero.stat2": "Pivot Header",
+                "hero.stat3": "Release Mode",
+                "hero.stat4": "Debug Mode",
+                "matrix.title": "Visibility Matrix (declare.h)",
+                "matrix.owner_match": "Header is compiled within its own DLL.",
+                "matrix.owner_mismatch": "Included by a client binary or another module.",
+                "matrix.info": "Guarantees binary sealing of internal symbols.",
+                "contract.title": "Compilation Contract",
+                "contract.sub": "Release & Debug Consumption",
+                "contract.desc": "Compiler and linker flags to target a module:",
+                "contract.info": "Strict compliance with Debug/Release isolation.",
+                "workflow.title": "Implementation Guide & Build Workflow",
+                "workflow.subtitle": "Steps to create a module, declare its manifests, and integrate granular dependency tracking.",
+                "workflow.badge": "Build Lifecycle",
+                "workflow.schema.title": "Assembly Kinematics & Dependencies",
+                "workflow.s1.t": "1. Source Files",
+                "workflow.s1.d": "Written by developer in src/",
+                "workflow.s1.pure": "(pure code)",
+                "workflow.s2.t": "2. Manifest Generation",
+                "workflow.s2.d": "Automated if listed in MANIFEST",
+                "workflow.s2.seal": "+ __OWNER__ Sealing",
+                "workflow.s3.t": "3. Object Compilation",
+                "workflow.s3.d": "Depends on manifests & source",
+                "workflow.s3.recomp": "Recompiles if manifest changed",
+                "workflow.s4.t": "4. Link Edition",
+                "workflow.s4.d": "Output based on active target",
+                "workflow.s4.res": "Export / Import resolved",
+                "step.a.t": "Write pure code in src/",
+                "step.a.d": "Developer writes implementations in <code>src/*.c</code> and prototype declarations in <code>src/*.h</code> without referencing <code>declare.h</code> or platform export/import macros. Code remains 100% portable.",
+                "step.b.t": "Declare in MANIFEST",
+                "step.b.d": "In the project Makefile (e.g. <code>Math/Makefile</code>), specify public headers using the <code>MANIFEST</code> variable. Only listed headers produce public manifests in <code>include/</code>.",
+                "step.c.t": "Automatic Manifest Generation",
+                "step.c.d": "The generalized Makefile converts each listed <code>src/%.h</code> into <code>include/%.h</code>, injecting header guards, <code>declare.h</code> inclusion, and sealing the module's <code>__OWNER__</code> key.",
+                "step.d.t": "Granular Recompilation Cycle",
+                "step.d.d": "All module <code>.o</code> objects depend on all project manifests. If a manifest is modified or deleted (<code>rm include/math_ops.h</code>), Make regenerates it and recompiles objects to prevent binary drift.",
+                "anatomy.title": "Project Makefile Anatomy: .PHONY, Dependencies & Artifacts",
+                "anatomy.subtitle": "How to declare virtual entry targets, link public headers and libraries as dependencies, and inspect generated files.",
+                "anatomy.badge": "Project Guide & Preview",
+                "anatomy.phony.title": "1. What goes into .PHONY and why?",
+                "anatomy.phony.desc": "Declare all <strong>logical entry targets</strong> of the project (<code>all</code>, <code>app</code>, <code>libMath.so</code>, <code>libMath.a</code>). These names are virtual aliases: actual output files are placed in <code>bin/</code> or <code>debug/bin/</code> with architecture suffixes (<code>64</code>, <code>64x.a</code>, <code>64w.a</code>). Without <code>.PHONY</code>, a file with the same name at the root would prevent Make from running.",
+                "anatomy.deps.title": "2. What to put in dependencies and why?",
+                "anatomy.deps.l1": "• <strong><code>MANIFEST</code> (Local public headers):</strong> Lists headers from <code>src/</code> to publish into <code>include/</code> sealed with <code>__OWNER__</code>.",
+                "anatomy.deps.l2": "• <strong>External headers (<code>../Common/include/vec.h</code>):</strong> Listed as target prerequisites, they add <code>-I../Common/include</code> and trigger on-the-fly copy from <code>../Common/src/</code> if missing.",
+                "anatomy.deps.l3": "• <strong>Libraries (<code>../Common/bin/libCommon.a</code>):</strong> Add <code>-L../Common/bin -lCommon64x</code> (or <code>w</code>) and recursively build the sub-project via <code>$(MAKE) -C</code>.",
+                "anatomy.preview.title": "Preview: Concrete Project Makefile Examples",
+                "anatomy.preview.subtitle": "Select a use case to inspect the complete Makefile and its generated artifacts.",
+                "anatomy.preview.btn_dll": "1. Shared Library (.so/.dll)",
+                "anatomy.preview.btn_static": "2. Static Archive (.a)",
+                "anatomy.preview.btn_exe": "3. Consumer Executable",
+                "anatomy.gen.title": "3. Summary of Generated Artifacts by Phase",
+                "anatomy.gen.h.title": "A. Public & Mirrored Headers",
+                "anatomy.gen.h.out1": "# Via MANIFEST = math_ops.h:",
+                "anatomy.gen.h.d1": "↳ Sealed with <code>__OWNER__</code> + <code>declare.h</code>",
+                "anatomy.gen.h.out2": "# Via external dependency:",
+                "anatomy.gen.h.d2": "↳ Copied from <code>Common/src/vec.h</code> if missing",
+                "anatomy.gen.c.title": "B. Object Compilation",
+                "anatomy.gen.c.out1": "# Release vs Debug (64-bit):",
+                "anatomy.gen.c.detail": "↳ Injects <code>-D__TARGET__=&lt;hash&gt;</code> and all <code>-I&lt;dir&gt;</code> flags from header dependencies.",
+                "anatomy.gen.l.title": "C. Link Edition",
+                "anatomy.gen.l.detail": "↳ Automatically resolves <code>-L&lt;dir&gt;/bin</code> and <code>-l&lt;name&gt;64[x|w]</code> for each linked library.",
+                "tree.title": "Complete Workspace Directory Structure",
+                "tree.subtitle": "Explicit tree showing isolation between Release (bin/ & tmp/) and Debug (debug/bin/ & debug/tmp/).",
+                "tree.root": "Workspace Root",
+                "tree.root_desc": "(Repository Root)",
+                "tree.make_desc": "(Central build infrastructure)",
+                "tree.setup_sh": "(Linux environment setup script)",
+                "tree.setup_bat": "(Windows environment setup script)",
+                "tree.declare": "(Universal dllexport/dllimport manager)",
+                "tree.master_make": "(Master Makefile invoked via $(MAKE))",
+                "tree.common_desc": "(Shared module)",
+                "tree.src_desc": "(Original .c sources and pure headers)",
+                "tree.inc_desc": "(Automatically generated public headers)",
+                "tree.tmp_rel": "(Release .o object files)",
+                "tree.bin_rel": "(Release .so, .dll, .a binaries)",
+                "tree.dbg_desc": "(Dedicated Debug mode container)",
+                "tree.tmp_dbg": "(Debug .o object files)",
+                "tree.bin_dbg": "(Debug .so, .dll, .a binaries)",
+                "tree.math_desc": "(Sample module/library)",
+                "tree.math_src": "(math_ops.c source and pure math_ops.h)",
+                "tree.math_inc": "(Generated public header: math_ops.h)",
+                "tree.math_bin_rel": "(Release libmath64.so / libmath64.dll binaries)",
+                "tree.math_bin_dbg": "(Debug libmath64.so / libmath64.dll binaries)",
+                "cmds.title": "Workspace Initialization & Command Guide",
+                "cmds.linux.title": "Linux Environment (`setup`)",
+                "cmds.linux.dbg": "Run at root to setup PATH (Debug):",
+                "cmds.linux.rel": "Initialize in 64-bit Release mode:",
+                "cmds.linux.make": "Full workspace build:",
+                "cmds.win.title": "Windows Environment (`setup.bat`)",
+                "cmds.win.dbg": "Run at root (Debug mode by default):",
+                "cmds.win.rel": "Initialize in Release mode:",
+                "cmds.win.make": "Full workspace build:",
+                "sim.title": "Interactive Public Header Visibility Simulator",
+                "sim.subtitle": "Click a target to observe declare.h evaluation via public header include/math_ops.h.",
+                "sim.sealed": "Sealed OWNER",
+                "sim.eval_comment": "// Evaluation via declare.h",
+                "sim.analysis.title": "Build Pass Analysis",
+                "code.title": "Source Files & Pipeline Configuration",
+                "code.subtitle": "Listings are dynamically fetched from raw files in Make/ — always displaying the latest disk version without embedded copies.",
+                "code.offline_msg": "<i class=\"fa-solid fa-circle-exclamation mr-1.5\"></i> Double-click mode (file://): Browser prevents auto-reading local files. Select the <code class=\"text-amber-200\">Make/</code> folder to load real sources.",
+                "code.load_btn": "Load Files",
+                "code.reload_btn": "Reload Files",
+                "code.copy_btn": "Copy Code",
+                "code.read_ok_remote": "Raw files loaded from Make/ — last read at ",
+                "code.read_ok_local": "Raw files loaded from local folder — last read at ",
+                "code.err_not_loaded": " not loaded.",
+                "code.err_double_click_tip": "Double-click mode: Use 'Load Files' button above.",
+                "code.err_server_tip": "Verify file exists on the server.",
+                "code.err_missing_in_folder": "File missing — ensure Make/ folder is selected.",
+                "footer.text": "System-Build Workspace Framework • Multi-Project C & Central Administration",
+                "footer.copy": "Copyright © 2005-2026 Romain Légault"
+            }
+        };
+
+        function toggleLangMenu() {
+            document.getElementById('langMenuDropdown').classList.toggle('hidden');
+        }
+
+        window.onclick = function(event) {
+            if (!event.target.closest('#langMenuBtn') && !event.target.closest('#langMenuDropdown')) {
+                const dropdown = document.getElementById('langMenuDropdown');
+                if (dropdown && !dropdown.classList.contains('hidden')) {
+                    dropdown.classList.add('hidden');
+                }
+            }
+        };
+
+        const flagSVGs = {
+            fr: '<svg class="w-full h-full object-cover" viewBox="0 0 900 600"><rect width="300" height="600" fill="#002395"/><rect x="300" width="300" height="600" fill="#fff"/><rect x="600" width="300" height="600" fill="#ED2939"/></svg>',
+            en: '<svg class="w-full h-full object-cover" viewBox="0 0 640 480"><path fill="#012169" d="M0 0h640v480H0z"/><path fill="#fff" d="m75 0 245 184L565 0h75v55L400 240l240 180v60h-75L320 295 80 480H0v-55l240-185L0 55V0h75z"/><path fill="#C8102E" d="m424 280 216 163v37h-50L370 315l54-35zm166-280 20L370 195l50-35 170-160h-10zM0 443l210-158 50 35L50 480H0v-37zm0-403L210 195l-50 35L0 70V40z"/><path fill="#fff" d="M240 0v480h160V0H240zM0 160v160h640V160H0z"/><path fill="#C8102E" d="M270 0v480h100V0H270zM0 190v100h640V190H0z"/></svg>'
+        };
+
+        function setLanguage(lang) {
+            currentLang = lang;
+            document.documentElement.lang = lang;
+
+            document.getElementById('currentLangFlag').innerHTML = flagSVGs[lang];
+            document.getElementById('langMenuDropdown').classList.add('hidden');
+
+            document.querySelectorAll('[data-i18n]').forEach(el => {
+                const key = el.dataset.i18n;
+                if (translations[lang] && translations[lang][key] !== undefined) {
+                    el.innerHTML = translations[lang][key];
+                }
+            });
+
+            setSimState(window.lastSimState || 'math');
+            setAnatomyPreview(currentAnatomyMode);
+            refreshCode();
+        }
+
+        function setAnatomyPreview(mode) {
+            currentAnatomyMode = mode;
+            const isFr = currentLang === 'fr';
+
+            ['dll', 'static', 'exe'].forEach(m => {
+                const btn = document.getElementById(`btn-prev-${m}`);
+                if (btn) {
+                    btn.className = (m === mode)
+                        ? "px-3 py-1.5 rounded-md text-xs font-semibold transition bg-cyan-600 text-white"
+                        : "px-3 py-1.5 rounded-md text-xs font-semibold transition text-slate-300 hover:text-white";
+                }
+            });
+
+            const filenameEl = document.getElementById('preview-filename');
+            const codeEl = document.getElementById('preview-makefile-code');
+            const outputsEl = document.getElementById('preview-outputs');
+
+            const scenarios = {
+                dll: {
+                    file: isFr
+                        ? "// Math/Makefile — Librairie partagée avec export MANIFEST"
+                        : "// Math/Makefile — Shared library with MANIFEST export",
+                    code: `.PHONY: all libMath.so ../Common/include/types.h\n\nall: libMath.so\n\n# Dépendance sur un header public d'un autre module\nlibMath.so: ../Common/include/types.h\n\t$(MAKE) "SRC=math_ops.c string_ops.c" "MANIFEST=math_ops.h string_ops.h"`,
+                    headers: isFr
+                        ? `• <code>Math/include/math_ops.h</code> & <code>string_ops.h</code> (scellés avec <code>__OWNER__ = &lt;MD5("Math")&gt;</code>)<br>• <code>Common/include/types.h</code> (copié depuis <code>Common/src/types.h</code> si absent)`
+                        : `• <code>Math/include/math_ops.h</code> & <code>string_ops.h</code> (sealed with <code>__OWNER__ = &lt;MD5("Math")&gt;</code>)<br>• <code>Common/include/types.h</code> (copied from <code>Common/src/types.h</code> if missing)`,
+                    compile: isFr
+                        ? `• <code>tmp/math_ops64x.o</code>, <code>tmp/string_ops64x.o</code> (ou <code>debug/tmp/</code>)<br>• Compilés avec <code>-D__TARGET__=&lt;MD5("Math")&gt;</code> ➔ <strong>dllexport actif</strong>`
+                        : `• <code>tmp/math_ops64x.o</code>, <code>tmp/string_ops64x.o</code> (or <code>debug/tmp/</code>)<br>• Compiled with <code>-D__TARGET__=&lt;MD5("Math")&gt;</code> ➔ <strong>dllexport active</strong>`,
+                    link: isFr
+                        ? `• Linux : <code>bin/libMath64.so</code> (ou <code>debug/bin/libMath64.so</code>)<br>• Windows : <code>bin/libMath64.dll</code> (ou <code>debug/bin/libMath64.dll</code>)`
+                        : `• Linux: <code>bin/libMath64.so</code> (or <code>debug/bin/libMath64.so</code>)<br>• Windows: <code>bin/libMath64.dll</code> (or <code>debug/bin/libMath64.dll</code>)`
+                },
+                static: {
+                    file: isFr
+                        ? "// Common/Makefile — Archive statique pure (.a)"
+                        : "// Common/Makefile — Pure static archive (.a)",
+                    code: `.PHONY: all libCommon.a\n\nall: libCommon.a\n\t$(MAKE) libCommon.a "MANIFEST=vec.h types.h"`,
+                    headers: isFr
+                        ? `• <code>Common/include/vec.h</code> & <code>types.h</code> (générés dans <code>include/</code>)`
+                        : `• <code>Common/include/vec.h</code> & <code>types.h</code> (generated in <code>include/</code>)`,
+                    compile: isFr
+                        ? `• Tous les <code>src/*.c</code> détectés automatiquement (car <code>SRC</code> est vide)<br>• Objets : <code>tmp/vec64x.o</code> (Linux) / <code>tmp/vec64w.o</code> (Windows)`
+                        : `• All <code>src/*.c</code> auto-detected (since <code>SRC</code> is omitted)<br>• Objects: <code>tmp/vec64x.o</code> (Linux) / <code>tmp/vec64w.o</code> (Windows)`,
+                    link: isFr
+                        ? `• Linux : <code>bin/libCommon64x.a</code> (archivage via <code>ar rcs</code>)<br>• Windows : <code>bin/libCommon64w.a</code>`
+                        : `• Linux: <code>bin/libCommon64x.a</code> (archived via <code>ar rcs</code>)<br>• Windows: <code>bin/libCommon64w.a</code>`
+                },
+                exe: {
+                    file: isFr
+                        ? "// App/Makefile — Exécutable consommant une DLL et une archive .a"
+                        : "// App/Makefile — Executable consuming a DLL and a .a archive",
+                    code: `.PHONY: all app ../Math/include/math_ops.h ../Common/include/vec.h\n\nall: app\n\n# Dépendances : headers publics + bibliothèques requises\napp: ../Math/include/math_ops.h \\\n     ../Common/include/vec.h \\\n     ../Math/bin/libMath.so \\\n     ../Common/bin/libCommon.a\n\t$(MAKE) app "SRC=main.c"`,
+                    headers: isFr
+                        ? `• Vérifie et copie si besoin <code>Math/include/math_ops.h</code> et <code>Common/include/vec.h</code><br>• Ajoute <code>-I../Math/include -I../Common/include</code>`
+                        : `• Checks and mirrors <code>Math/include/math_ops.h</code> and <code>Common/include/vec.h</code> if missing<br>• Adds <code>-I../Math/include -I../Common/include</code>`,
+                    compile: isFr
+                        ? `• <code>tmp/main64x.o</code> compilé avec <code>-D__TARGET__=0</code><br>• Tous les headers inclus basculent automatiquement en <strong>dllimport</strong>`
+                        : `• <code>tmp/main64x.o</code> compiled with <code>-D__TARGET__=0</code><br>• All included headers automatically switch to <strong>dllimport</strong>`,
+                    link: isFr
+                        ? `• Vérifie/compile d'abord <code>libMath</code> et <code>libCommon</code> via <code>$(MAKE) -C</code><br>• Lie avec <code>-L../Math/bin -lMath64 -L../Common/bin -lCommon64x</code><br>• Produit : <code>bin/app64</code> (Linux) ou <code>bin/app64.exe</code> (Windows)`
+                        : `• First builds/verifies <code>libMath</code> and <code>libCommon</code> via <code>$(MAKE) -C</code><br>• Links with <code>-L../Math/bin -lMath64 -L../Common/bin -lCommon64x</code><br>• Output: <code>bin/app64</code> (Linux) or <code>bin/app64.exe</code> (Windows)`
+                }
+            };
+
+            const s = scenarios[mode];
+            filenameEl.textContent = s.file;
+            codeEl.textContent = s.code;
+            if (window.hljs) {
+                hljs.highlightElement(codeEl);
+            }
+
+            outputsEl.innerHTML = `
+                <div class="bg-slate-900 p-3.5 rounded-xl border border-slate-800 text-xs">
+                    <div class="font-bold text-purple-400 mb-1"><i class="fa-solid fa-file-code mr-1.5"></i>${isFr ? '1. Headers traités / générés' : '1. Processed / Generated Headers'}</div>
+                    <div class="text-slate-300 leading-relaxed">${s.headers}</div>
+                </div>
+                <div class="bg-slate-900 p-3.5 rounded-xl border border-slate-800 text-xs">
+                    <div class="font-bold text-blue-400 mb-1"><i class="fa-solid fa-microchip mr-1.5"></i>${isFr ? '2. Compilation générée' : '2. Generated Compilation'}</div>
+                    <div class="text-slate-300 leading-relaxed">${s.compile}</div>
+                </div>
+                <div class="bg-slate-900 p-3.5 rounded-xl border border-slate-800 text-xs">
+                    <div class="font-bold text-emerald-400 mb-1"><i class="fa-solid fa-link mr-1.5"></i>${isFr ? '3. Édition des liens & Binaire final' : '3. Link Edition & Final Binary'}</div>
+                    <div class="text-slate-300 leading-relaxed">${s.link}</div>
+                </div>
+            `;
+        }
+
+        function switchTab(tabId) {
+            document.querySelectorAll('.tab-content').forEach(el => el.classList.add('hidden'));
+            document.querySelectorAll('[id^="tab-"]').forEach(el => {
+                el.classList.remove('border-cyan-400', 'text-cyan-400', 'bg-slate-900');
+                el.classList.add('border-transparent', 'text-slate-400');
+            });
+            const contentEl = document.getElementById(`content-${tabId}`);
+            if (contentEl) contentEl.classList.remove('hidden');
+            const activeTabBtn = document.getElementById(`tab-${tabId}`);
+            if (activeTabBtn) {
+                activeTabBtn.classList.remove('border-transparent', 'text-slate-400');
+                activeTabBtn.classList.add('border-cyan-400', 'text-cyan-400', 'bg-slate-900');
+            }
+            currentTab = tabId;
+        }
+
+        function statusTime() {
+            return new Date().toLocaleTimeString(currentLang === 'fr' ? 'fr-FR' : 'en-US');
+        }
+
+        function showStatus(msg) {
+            document.getElementById('code-status-text').textContent = msg;
+            document.getElementById('code-status').classList.remove('hidden');
+            document.getElementById('offline-bar').classList.add('hidden');
+        }
+
+        function showOfflineBar() {
+            document.getElementById('offline-bar').classList.remove('hidden');
+            document.getElementById('code-status').classList.add('hidden');
+        }
+
+        function renderError(codeEl, src, tip) {
+            const t = translations[currentLang];
+            tip = tip || (location.protocol === 'file:' ? t["code.err_double_click_tip"] : t["code.err_server_tip"]);
+            codeEl.innerHTML = '<span class="token-comment">// ⚠ « ' + src + ' »' + t["code.err_not_loaded"] + ' ' + tip + '</span>';
+        }
+
+        function setCode(codeEl, rawText) {
+            codeEl.textContent = rawText.replace(/\s+$/, '');
+            if (window.hljs) {
+                hljs.highlightElement(codeEl);
+                if (codeEl.classList.contains('language-c')) {
+                    codeEl.innerHTML = codeEl.innerHTML
+                        .replace(/__(TARGET|OWNER)__/g, '<span class="token-target">$&</span>');
+                }
+            }
+        }
+
+        async function loadExternalCode() {
+            const codeEls = [...document.querySelectorAll('pre code[data-src]')];
+            let ok = 0;
+            await Promise.all(codeEls.map(async (codeEl) => {
+                const src = codeEl.dataset.src;
+                try {
+                    const response = await fetch(src, { cache: 'no-cache' });
+                    if (!response.ok) throw new Error('HTTP ' + response.status);
+                    setCode(codeEl, await response.text());
+                    ok++;
+                } catch (e) {
+                    renderError(codeEl, src);
+                }
+            }));
+            if (ok === codeEls.length) {
+                showStatus(translations[currentLang]["code.read_ok_remote"] + statusTime());
+            } else {
+                showOfflineBar();
+            }
+        }
+
+        async function readKey(root, key) {
+            const parts = key.split('/');
+            let dir = root;
+            for (let i = 0; i < parts.length - 1; i++) {
+                dir = await dir.getDirectoryHandle(parts[i]);
+            }
+            const fileHandle = await dir.getFileHandle(parts[parts.length - 1]);
+            return await (await fileHandle.getFile()).text();
+        }
+
+        async function readAllFromHandle(root) {
+            const codeEls = [...document.querySelectorAll('pre code[data-src]')];
+            let ok = 0;
+            for (const codeEl of codeEls) {
+                const key = codeEl.dataset.src;
+                try {
+                    setCode(codeEl, await readKey(root, key));
+                    ok++;
+                } catch (e) {
+                    renderError(codeEl, key, translations[currentLang]["code.err_missing_in_folder"]);
+                }
+            }
+            if (ok === codeEls.length) {
+                showStatus(translations[currentLang]["code.read_ok_local"] + statusTime());
+            }
+        }
+
+        async function pickCodeFolder() {
+            if (window.showDirectoryPicker) {
+                try {
+                    dirHandle = await window.showDirectoryPicker();
+                } catch (e) {
+                    return;
+                }
+                await readAllFromHandle(dirHandle);
+            } else {
+                legacyFolderPick();
+            }
+        }
+
+        function legacyFolderPick() {
+            const input = document.getElementById('legacy-file-input');
+            input.value = '';
+            input.onchange = function () {
+                const files = [...input.files];
+                const codeEls = [...document.querySelectorAll('pre code[data-src]')];
+                let ok = 0;
+                for (const codeEl of codeEls) {
+                    const key = codeEl.dataset.src;
+                    const match = files.find(f =>
+                        f.webkitRelativePath === key ||
+                        f.webkitRelativePath.endsWith('/' + key));
+                    if (match) {
+                        match.text().then(text => {
+                            setCode(codeEl, text);
+                            ok++;
+                            if (ok === codeEls.length) {
+                                showStatus(translations[currentLang]["code.read_ok_local"] + statusTime());
+                            }
+                        });
+                    } else {
+                        renderError(codeEl, key, translations[currentLang]["code.err_missing_in_folder"]);
+                    }
+                }
+            };
+            input.click();
+        }
+
+        function refreshCode() {
+            if (location.protocol !== 'file:') { loadExternalCode(); return; }
+            if (dirHandle) { readAllFromHandle(dirHandle); return; }
+            loadExternalCode();
+        }
+
+        function setSimState(targetMode) {
+            window.lastSimState = targetMode;
+            const cardMath = document.getElementById('sim-card-math');
+            const cardString = document.getElementById('sim-card-string');
+            const badgeMath = document.getElementById('badge-math');
+            const badgeString = document.getElementById('badge-string');
+            const evalMath = document.getElementById('code-eval-math');
+            const evalString = document.getElementById('code-eval-string');
+            const explanation = document.getElementById('sim-explanation');
+            const statusBox = document.getElementById('sim-status-box');
+
+            document.getElementById('btn-comp-math').className = "px-3 py-1.5 rounded-lg text-xs font-semibold transition-all bg-slate-800 text-slate-300 hover:text-white";
+            document.getElementById('btn-comp-string').className = "px-3 py-1.5 rounded-lg text-xs font-semibold transition-all bg-slate-800 text-slate-300 hover:text-white";
+            document.getElementById('btn-comp-app').className = "px-3 py-1.5 rounded-lg text-xs font-semibold transition-all bg-slate-800 text-slate-300 hover:text-white";
+
+            const isFr = currentLang === 'fr';
+
+            if (targetMode === 'math') {
+                document.getElementById('btn-comp-math').className = "px-3 py-1.5 rounded-lg text-xs font-semibold transition-all bg-amber-600 text-white shadow";
+                cardMath.className = "bg-slate-950 border-2 border-amber-500 rounded-xl p-5 shadow-lg shadow-amber-500/10 transition-all";
+                cardString.className = "bg-slate-950 border border-slate-800 rounded-xl p-5 transition-all opacity-80";
+
+                badgeMath.textContent = "Export Mode (TARGET=29841)";
+                badgeMath.className = "text-xs font-semibold px-2 py-0.5 rounded bg-emerald-950 text-emerald-400 border border-emerald-800";
+                evalMath.textContent = "__PUBLIC__ ➔ dllexport";
+                evalMath.className = "text-emerald-300 font-bold";
+
+                badgeString.textContent = "Import Mode";
+                badgeString.className = "text-xs font-semibold px-2 py-0.5 rounded bg-blue-950 text-blue-400 border border-blue-800";
+                evalString.textContent = "__PUBLIC__ ➔ dllimport";
+                evalString.className = "text-blue-300 font-bold";
+
+                explanation.innerHTML = isFr ? `
+                    <p>La cible active est <code>libMath.so</code>. Le Makefile génère <strong>__TARGET__ = 29841</strong>.</p>
+                    <p>• <strong>include/math_ops.h</strong> : MATCH (__TARGET__ == OWNER) ➔ Symboles <strong>EXPORTÉS</strong>.</p>
+                    <p>• <strong>include/string_ops.h</strong> : MISMATCH (__TARGET__ != OWNER) ➔ Symboles <strong>IMPORTÉS</strong>.</p>
+                ` : `
+                    <p>Active target is <code>libMath.so</code>. Makefile generates <strong>__TARGET__ = 29841</strong>.</p>
+                    <p>• <strong>include/math_ops.h</strong>: MATCH (__TARGET__ == OWNER) ➔ Symbols <strong>EXPORTED</strong>.</p>
+                    <p>• <strong>include/string_ops.h</strong>: MISMATCH (__TARGET__ != OWNER) ➔ Symbols <strong>IMPORTED</strong>.</p>
+                `;
+                statusBox.textContent = isFr ? "Cible Active: libMath.so (__TARGET__ = 29841)" : "Active Target: libMath.so (__TARGET__ = 29841)";
+            } else if (targetMode === 'string') {
+                document.getElementById('btn-comp-string').className = "px-3 py-1.5 rounded-lg text-xs font-semibold transition-all bg-cyan-600 text-white shadow";
+                cardMath.className = "bg-slate-950 border border-slate-800 rounded-xl p-5 transition-all opacity-80";
+                cardString.className = "bg-slate-950 border-2 border-cyan-500 rounded-xl p-5 shadow-lg shadow-cyan-500/10 transition-all";
+
+                badgeMath.textContent = "Import Mode";
+                badgeMath.className = "text-xs font-semibold px-2 py-0.5 rounded bg-blue-950 text-blue-400 border border-blue-800";
+                evalMath.textContent = "__PUBLIC__ ➔ dllimport";
+                evalMath.className = "text-blue-300 font-bold";
+
+                badgeString.textContent = "Export Mode (TARGET=84920)";
+                badgeString.className = "text-xs font-semibold px-2 py-0.5 rounded bg-emerald-950 text-emerald-400 border border-emerald-800";
+                evalString.textContent = "__PUBLIC__ ➔ dllexport";
+                evalString.className = "text-emerald-300 font-bold";
+
+                explanation.innerHTML = isFr ? `
+                    <p>La cible active est <code>libString.so</code>. Le Makefile génère <strong>__TARGET__ = 84920</strong>.</p>
+                    <p>• <strong>include/string_ops.h</strong> : MATCH (__TARGET__ == OWNER) ➔ Symboles <strong>EXPORTÉS</strong>.</p>
+                    <p>• <strong>include/math_ops.h</strong> : MISMATCH (__TARGET__ != OWNER) ➔ Symboles <strong>IMPORTÉS</strong>.</p>
+                ` : `
+                    <p>Active target is <code>libString.so</code>. Makefile generates <strong>__TARGET__ = 84920</strong>.</p>
+                    <p>• <strong>include/string_ops.h</strong>: MATCH (__TARGET__ == OWNER) ➔ Symbols <strong>EXPORTED</strong>.</p>
+                    <p>• <strong>include/math_ops.h</strong>: MISMATCH (__TARGET__ != OWNER) ➔ Symbols <strong>IMPORTED</strong>.</p>
+                `;
+                statusBox.textContent = isFr ? "Cible Active: libString.so (__TARGET__ = 84920)" : "Active Target: libString.so (__TARGET__ = 84920)";
+            } else if (targetMode === 'app') {
+                document.getElementById('btn-comp-app').className = "px-3 py-1.5 rounded-lg text-xs font-semibold transition-all bg-emerald-600 text-white shadow";
+                cardMath.className = "bg-slate-950 border border-slate-800 rounded-xl p-5 transition-all opacity-80";
+                cardString.className = "bg-slate-950 border border-slate-800 rounded-xl p-5 transition-all opacity-80";
+
+                badgeMath.textContent = "Import Mode";
+                badgeMath.className = "text-xs font-semibold px-2 py-0.5 rounded bg-blue-950 text-blue-400 border border-blue-800";
+                evalMath.textContent = "__PUBLIC__ ➔ dllimport";
+                evalMath.className = "text-blue-300 font-bold";
+
+                badgeString.textContent = "Import Mode";
+                badgeString.className = "text-xs font-semibold px-2 py-0.5 rounded bg-blue-950 text-blue-400 border border-blue-800";
+                evalString.textContent = "__PUBLIC__ ➔ dllimport";
+                evalString.className = "text-blue-300 font-bold";
+
+                explanation.innerHTML = isFr ? `
+                    <p>L'exécutable <code>app</code> n'est pas une bibliothèque dynamique. Le Makefile fixe <strong>__TARGET__ = 0</strong>.</p>
+                    <p>• Tous les headers publics inclus subissent un mismatch et basculent en <strong>Importation Strict</strong>.</p>
+                ` : `
+                    <p>Executable <code>app</code> is not a shared library. Makefile sets <strong>__TARGET__ = 0</strong>.</p>
+                    <p>• All included public headers face a hash mismatch and switch to <strong>Strict Import</strong>.</p>
+                `;
+                statusBox.textContent = isFr ? "Cible Active: app (__TARGET__ = 0)" : "Active Target: app (__TARGET__ = 0)";
+            }
+        }
+
+        function copyCurrentCode() {
+            const activeCodeEl = document.querySelector(`#content-${currentTab} pre code`);
+            if (activeCodeEl) {
+                const textToCopy = activeCodeEl.innerText;
+                const dummy = document.createElement("textarea");
+                document.body.appendChild(dummy);
+                dummy.value = textToCopy;
+                dummy.select();
+                document.execCommand("copy");
+                document.body.removeChild(dummy);
+                alert(currentLang === 'fr' ? "Le code du fichier a été copié dans le presse-papier !" : "File code copied to clipboard!");
+            }
+        }
+
+        window.onload = function () {
+            switchTab('make-master');
+            setLanguage('fr');
+        };
+    </script>
+</body>
+</html>

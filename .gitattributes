@@ -1,0 +1,5 @@
+# Line endings
+setup text eol=lf
+*.sh text eol=lf
+Makefile text eol=lf
+install.bat text eol=crlf

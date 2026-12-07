@@ -1,0 +1,23 @@
+# VCS interne (le depot public est git)
+.svn/
+
+# Operation locale — obsolete (remplace par yemaya)
+agents/
+AGENTS.md
+MEMORY.md
+MEMORY_*.md
+
+# Artefacts de compilation (fabrique)
+bin/
+tmp/
+debug/
+doc/include/
+*.o
+*.a
+*.so
+*.dll
+*.exe
+
+# Python
+__pycache__/
+*.pyc
