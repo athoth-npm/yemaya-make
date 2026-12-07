@@ -8,7 +8,10 @@ localise ce répertoire dans cet ordre : variable d'environnement
 `YEMAYA_MAKE_HOME`, puis `[make] home` dans la config de yemaya (écrite une
 fois par `install.sh` / `install.bat`), puis `MAKE_CMD` (si `Make/setup` est
 déjà sourcé). Il copie le répertoire dans chaque scratch de build.
-scratch de build.
+
+> **Repo GitHub : `yemaya-make`.** Clonez-le **en `Make/`**
+> (`git clone <url> Make`) : le contrat de build est écrit pour un
+> répertoire nommé `Make/`.
 
 ## Fichiers
 
@@ -19,6 +22,7 @@ scratch de build.
 | `setup.bat` | Équivalent Windows natif (cmd) — legacy. Non utilisé par la voie windows/POSIX, qui exécute toujours `setup` sous un shell POSIX. |
 | `install.sh` | Installateur POSIX en une fois : enregistre le chemin de ce clone dans la config de yemaya (`[make] home`). |
 | `install.bat` | Installateur Windows en une fois : même effet, sous cmd + PowerShell. |
+| `pyproject.toml` + `yemaya_make/` | Paquet installateur Python (pip-installable) : `yemaya-make install` / `yemaya-make status`. Ne contient **aucune donnée Make/** — le git clone est le seul canal de données. |
 | `include/declare.h` | Macros de visibilité `__PUBLIC__` / `__PRIVATE__` utilisées par les headers publics générés. |
 
 ## Comment un projet se construit
@@ -140,15 +144,24 @@ make <cible>
 Ce repo est l'unique lieu du maître : yemaya le copie dans chaque scratch de
 build (une copie temporaire, pas un second domicile).
 
-Après le clone, lancez l'installateur en une fois pour que yemaya sache où il
-se trouve :
+Après le clone, enregistrez-le pour que yemaya sache où il se trouve.
+Installateur pip (cross-platform, pur Python) :
+
+```sh
+pip install yemaya-make
+yemaya-make install /chemin/vers/Make     # clone + enregistrement (ou enregistrement d
+un checkout existant)
+yemaya-make status                    # vérification de la résolution (env / config / MAKE_CMD)
+```
+
+… ou les scripts en une fois du repo (sans pip) :
 
 ```sh
 ./install.sh        # POSIX
 install.bat         # Windows
 ```
 
-Les deux écrivent `[make] home = "<ce repo>"` dans la config de yemaya (en
+Tous ces moyens écrivent `[make] home = "<ce repo>"` dans la config de yemaya (en
 respectant `YEMAYA_HOME` si elle est définie). La variable d'environnement
 `YEMAYA_MAKE_HOME` reste une surcharge par session.
 

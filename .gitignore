@@ -21,3 +21,8 @@ doc/include/
 # Python
 __pycache__/
 *.pyc
+
+# Paquet installateur (artefacts de build)
+*.egg-info/
+build/
+dist/

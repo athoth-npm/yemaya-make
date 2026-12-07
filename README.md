@@ -9,6 +9,10 @@ variable, then `[make] home` in yemaya config (written once by
 `install.sh` / `install.bat`), then `MAKE_CMD` (if `Make/setup` is already
 sourced). It copies the directory into every build scratch.
 
+> **GitHub repo: `yemaya-make`.** Clone it **as `Make/`**
+> (`git clone <url> Make`): the build contract is written against a
+> directory named `Make/`.
+
 ## Files
 
 | File | Purpose |
@@ -18,6 +22,7 @@ sourced). It copies the directory into every build scratch.
 | `setup.bat` | Legacy Windows-native (cmd) equivalent. Not used by the windows/POSIX build path, which always runs `setup` under a POSIX shell. |
 | `install.sh` | One-time POSIX installer: registers this clone path in yemaya config (`[make] home`). |
 | `install.bat` | One-time Windows installer: same effect, runs under cmd + PowerShell. |
+| `pyproject.toml` + `yemaya_make/` | Python installer package (pip-installable): `yemaya-make install` / `yemaya-make status`. Ships **no Make/ data** — the git clone is the only data channel. |
 | `include/declare.h` | Visibility macros `__PUBLIC__` / `__PRIVATE__` used by the generated public headers. |
 
 ## How a project builds
@@ -137,14 +142,23 @@ make <target>
 This repo is the single location of the master: yemaya copies it into each
 build scratch (a temporary copy, not a second home).
 
-After cloning, run the one-time installer so yemaya knows where it lives:
+After cloning, register it so yemaya knows where it lives. pip installer
+(cross-platform, pure Python):
+
+```sh
+pip install yemaya-make
+yemaya-make install /path/to/Make     # clone + register (or register an existing checkout)
+yemaya-make status                    # resolution check (env / config / MAKE_CMD)
+```
+
+… or the in-repo one-time scripts (no pip):
 
 ```sh
 ./install.sh        # POSIX
 install.bat         # Windows
 ```
 
-Both write `[make] home = "<this repo>"` into yemaya config (honoring
+All of these write `[make] home = "<this repo>"` into yemaya config (honoring
 `YEMAYA_HOME` when set). The `YEMAYA_MAKE_HOME` environment variable remains
 a per-session override.
 

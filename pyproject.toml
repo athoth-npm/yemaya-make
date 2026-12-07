@@ -1,0 +1,18 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "yemaya-make"
+version = "0.1.0"
+description = "Installateur du maitre de build C/C++ (repo yemaya-make) pour yemaya"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = []
+
+[project.scripts]
+yemaya-make = "yemaya_make.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["yemaya_make"]
